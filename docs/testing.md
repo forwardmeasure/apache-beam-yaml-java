@@ -15,11 +15,12 @@
    - `RenameContractTest` & `YamlTestKitNegativeTest`: verify Section 3 (`examples/rename.yaml`), all 5 mutations, `mock_outputs` with unreachable-branch pruning, `mock_inputs`, `expected_inputs`, empty suites, duplicate names, overlapping mocks, wrong scalar types, and missing outputs.
 4. **Property-based & scale tests (`beam-yaml-conformance`):**
    - `PropertyAndScaleTest`: 25 seeded random DAGs verifying declaration-order-invariant SHA-256 digests and cycle-injection rejection, plus **10,000-node chain**, **10,000-node wide fan-out**, and **500-layer repeated diamond** (avoiding exponential naive expansion) tests.
-5. **Two-tier Testcontainers + Flink integration (`beam-yaml-bindings-kafka`, `beam-yaml-flink-it`):**
-   - **Tier 1 (default CI):** Embedded Apache Flink 1.20 `[local]` MiniCluster + real `apache/kafka-native:3.8.0` via Testcontainers 2.0.5 (Docker 29+ compatible) with Awaitility polling.
+5. **Two-tier Testcontainers + Flink / Spark integration (`beam-yaml-bindings-kafka`, `beam-yaml-flink-it`, `beam-yaml-spark-it`):**
+   - **Tier 1 (default CI):** Embedded Apache Flink 2.2 `[local]` MiniCluster and Spark 4.2 `local[2]` (with `spark-connect-shims_2.13` excluded so real Spark `4.2.1` classes load instead of Connect stubs) + real `apache/kafka-native:3.8.0` via Testcontainers 2.0.5 (Docker 29+ compatible) with Awaitility polling.
      - `KafkaBindingsIT`: write, read+filter+project, and two-topic round-trip.
-     - `FlinkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Flink 1.20 → Kafka**.
-   - **Tier 2 (opt-in full cluster):** `FlinkClusterContainerIT` (`-DflinkClusterIT=true`) starts containerized Flink 1.20 JobManager + TaskManager + Kafka on a shared Docker `Network` with internal DNS aliases (`kafka:9092`, `jobmanager`) to verify packaging, TaskManager registration, and network isolation.
+     - `FlinkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Flink 2.2 → Kafka**.
+     - `SparkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Spark 4.2 → Kafka**.
+   - **Tier 2 (opt-in full cluster):** `FlinkClusterContainerIT` (`-DflinkClusterIT=true`) starts containerized Flink 2.2 (`flink:2.2.1-java21`) JobManager + TaskManager + Kafka on a shared Docker `Network` with internal DNS aliases (`kafka:9092`, `jobmanager`) to verify packaging, TaskManager registration, and network isolation.
 
 ## Commands
 
@@ -27,6 +28,6 @@
 # Default full verification (all unit, differential, property, 10k-node scale, and Tier 1 Testcontainers ITs)
 ./mvnw -B -ntp clean verify
 
-# Opt-in Tier 2 full containerized Flink 1.20 cluster IT
+# Opt-in Tier 2 full containerized Flink 2.2 cluster IT
 ./mvnw -B -ntp -pl :beam-yaml-flink-it -DflinkClusterIT=true verify
 ```

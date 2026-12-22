@@ -13,10 +13,10 @@
   <artifactId>beam-yaml-flink-it</artifactId>
 
   <name>apache-beam-yaml-java :: Flink IT</name>
-  <description>Integration tests executing compiled Beam YAML pipelines on Apache Beam's classic Flink 1.20 runner.</description>
+  <description>Integration tests executing compiled Beam YAML pipelines on Apache Beam's classic Flink 2.2 runner.</description>
 
   <properties>
-    <!-- Upstream beam-runners-flink-1.20 2.78.0 carries internal transitive skew;
+    <!-- Upstream beam-runners-flink-2.2 2.78.0 carries internal transitive skew;
          bannedDependencies (no Mockito, no YamlTransform, no ForwardMeasure) remains strictly enforced. -->
     <beam-yaml.convergence.fail>false</beam-yaml.convergence.fail>
     <maven.install.skip>true</maven.install.skip>
@@ -43,7 +43,7 @@
     </dependency>
     <dependency>
       <groupId>org.apache.beam</groupId>
-      <artifactId>beam-runners-flink-1.20</artifactId>
+      <artifactId>beam-runners-flink-2.2</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

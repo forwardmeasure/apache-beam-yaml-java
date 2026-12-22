@@ -18,10 +18,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Tier 2 integration suite: full containerized Apache Flink 1.20 cluster (JobManager + TaskManager
+ * Tier 2 integration suite: full containerized Apache Flink 2.2 cluster (JobManager + TaskManager
  * + Kafka on a shared Docker {@link Network} with internal DNS aliases).
  *
- * <p>Opt-in via {@code -DflickClusterIT=true} / {@code -Pflink-cluster-it} so normal CI stays fast;
+ * <p>Opt-in via {@code -DflinkClusterIT=true} so normal CI stays fast;
  * verifies cluster REST readiness, TaskManager registration, and internal Docker network wiring
  * between Flink and Kafka using Testcontainers 2.0.5 (Docker 29+ compatible).
  */
@@ -39,7 +39,7 @@ class FlinkClusterContainerIT {
 
   @Container
   static final GenericContainer<?> JOB_MANAGER =
-      new GenericContainer<>("flink:1.20.1-java17")
+      new GenericContainer<>("flink:2.2.1-java21")
           .withNetwork(NETWORK)
           .withNetworkAliases("jobmanager")
           .withCommand("jobmanager")
@@ -51,7 +51,7 @@ class FlinkClusterContainerIT {
 
   @Container
   static final GenericContainer<?> TASK_MANAGER =
-      new GenericContainer<>("flink:1.20.1-java17")
+      new GenericContainer<>("flink:2.2.1-java21")
           .withNetwork(NETWORK)
           .dependsOn(JOB_MANAGER)
           .withCommand("taskmanager")

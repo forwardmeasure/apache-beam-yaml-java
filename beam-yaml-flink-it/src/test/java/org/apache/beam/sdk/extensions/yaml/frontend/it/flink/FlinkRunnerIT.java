@@ -46,7 +46,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Tier 1 integration suite: embedded Apache Flink 1.20 {@code [local]} MiniCluster + real
+ * Tier 1 integration suite: embedded Apache Flink 2.2 {@code [local]} MiniCluster + real
  * Testcontainers Kafka broker with Awaitility polling (fast feedback, zero Mockito).
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -56,7 +56,7 @@ class FlinkRunnerIT {
   static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
 
   @Test
-  void executesRenameContractOnFlink120Runner() {
+  void executesRenameContractOnFlink22Runner() {
     BeamYaml yaml = BeamYaml.standard();
     ParsedDocument doc = yaml.parse(Source.path(Path.of("../examples/rename.yaml"))).orThrow();
 
@@ -67,7 +67,7 @@ class FlinkRunnerIT {
   }
 
   @Test
-  void executesKafkaToKafkaYamlPipelineOnFlink120WithTestcontainersAndAwaitility()
+  void executesKafkaToKafkaYamlPipelineOnFlink22WithTestcontainersAndAwaitility()
       throws ExecutionException, InterruptedException {
     String inTopic = "flink-in-" + UUID.randomUUID();
     String outTopic = "flink-out-" + UUID.randomUUID();

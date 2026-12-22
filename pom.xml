@@ -37,7 +37,8 @@
     <junit.version>6.1.3</junit.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <awaitility.version>4.3.0</awaitility.version>
-    <flink.version>1.20.3</flink.version>
+    <flink.version>2.2.1</flink.version>
+    <spark.version>4.2.1</spark.version>
     <kafka-clients.version>3.9.0</kafka-clients.version>
     <slf4j.version>2.0.17</slf4j.version>
     <hamcrest.version>3.0</hamcrest.version>
@@ -71,6 +72,7 @@
     <module>beam-yaml-cli</module>
     <module>beam-yaml-conformance</module>
     <module>beam-yaml-flink-it</module>
+    <module>beam-yaml-spark-it</module>
   </modules>
 
   <dependencyManagement>
@@ -145,8 +147,38 @@
       </dependency>
       <dependency>
         <groupId>org.apache.beam</groupId>
-        <artifactId>beam-runners-flink-1.20</artifactId>
+        <artifactId>beam-runners-flink-2.2</artifactId>
         <version>${beam.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.beam</groupId>
+        <artifactId>beam-runners-spark-4</artifactId>
+        <version>${beam.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.spark</groupId>
+        <artifactId>spark-core_2.13</artifactId>
+        <version>${spark.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.spark</groupId>
+        <artifactId>spark-sql_2.13</artifactId>
+        <version>${spark.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.spark</groupId>
+        <artifactId>spark-streaming_2.13</artifactId>
+        <version>${spark.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.spark</groupId>
+        <artifactId>spark-common-utils_2.13</artifactId>
+        <version>${spark.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.spark</groupId>
+        <artifactId>spark-sql-api_2.13</artifactId>
+        <version>${spark.version}</version>
       </dependency>
 
       <!-- Parsing, schema validation, JSON/tree model -->

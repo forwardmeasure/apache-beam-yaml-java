@@ -13,7 +13,7 @@ An independent, **100% pure-Java** frontend and compiler for a versioned subset 
 ## Five-Minute Quickstart
 
 ```bash
-# 1. Build and run unit + integration tests across all 13 modules (JDK 17+ / Maven 3.9+)
+# 1. Build and run unit + integration tests across all 14 reactor projects (JDK 17+ / Maven 3.9+)
 ./mvnw -B -ntp clean verify
 
 # 2. Refresh pinned upstream Beam schema when upgrading versions (normal builds are offline)
@@ -43,8 +43,9 @@ java -cp "beam-yaml-cli/target/beam-yaml-cli-0.1.0-SNAPSHOT.jar:beam-yaml-cli/ta
 | `beam-yaml-bindings-kafka` | Optional `ReadFromKafka` / `WriteToKafka` via `KafkaIO` (Testcontainers Kafka IT) |
 | `beam-yaml-testkit` | Declarative YAML test runner (`mock_inputs`, `mock_outputs`, `expected_inputs`, `expected_outputs`) |
 | `beam-yaml-cli` | Standalone CLI (`validate`, `explain`, `providers`, `test`, `run`, `version`) |
-| `beam-yaml-conformance` | Purity proof, compatibility ledger validation, determinism & 1,000-node scale tests |
-| `beam-yaml-flink-it` | Integration tests on Apache Beam's classic Java Flink 1.20 runner |
+| `beam-yaml-conformance` | Purity proof, compatibility ledger validation, differential fixtures, property-based & 10,000-node scale tests |
+| `beam-yaml-flink-it` | Integration tests on Apache Beam's classic Java Flink 2.2 runner (Flink 2.2.1) |
+| `beam-yaml-spark-it` | Integration tests on Apache Beam's Spark 4 runner (Apache Spark 4.2.1) |
 
 ## Documentation
 
