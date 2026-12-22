@@ -1,0 +1,13 @@
+{{! Apache-2.0 — Sealed interface template for discriminated unions. }}
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
+{{#description}}/**
+ * {{.}}
+ */
+{{/description}}@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "{{discriminator.propertyBaseName}}")
+@JsonSubTypes({
+{{#discriminator.mappedModels}}  @JsonSubTypes.Type(value = {{modelName}}.class, name = "{{mappingName}}"){{^-last}},{{/-last}}
+{{/discriminator.mappedModels}}})
+public sealed interface {{classname}}{{#vendorExtensions.x-java-behaviour}} extends {{{.}}}{{/vendorExtensions.x-java-behaviour}}
+    permits {{#discriminator.mappedModels}}{{modelName}}{{^-last}}, {{/-last}}{{/discriminator.mappedModels}} {}

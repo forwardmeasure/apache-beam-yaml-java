@@ -1,0 +1,278 @@
+# Supplemental JSON Schema definitions for Apache Beam 2.78.0.
+# Upstream Beam 2.78.0 sdist and CPython 3.11 wheel both contain pipeline.schema.yaml
+# and neither contains transforms.schema.yaml.
+#
+# Also documents the upstream typo in pipeline.schema.yaml line 196:
+#   testElementsSpec.properties.elements.item -> items
+fixes:
+  testElementsSpec_elements_items: true
+
+$defs:
+  windowing:
+    type: object
+    description: Windowing specification for a transform or pipeline.
+    properties:
+      type:
+        type: string
+        description: Window type (global, fixed, sliding, sessions).
+      size:
+        type: string
+        description: Window duration (e.g. 60s, 1h, 3600s).
+      every:
+        type: string
+        description: Sliding window period duration.
+      gap:
+        type: string
+        description: Session window gap duration.
+      allowed_lateness:
+        type: string
+        description: Allowed lateness duration.
+    additionalProperties: false
+
+  createConfig:
+    type: object
+    description: Configuration for the Create source transform.
+    properties:
+      elements:
+        type: array
+        items:
+          type: object
+    required:
+      - elements
+    additionalProperties: false
+
+  mapToFieldsConfig:
+    type: object
+    description: Configuration for the MapToFields transform.
+    properties:
+      language:
+        type: string
+      fields:
+        type: object
+        additionalProperties: true
+      append:
+        type: boolean
+      drop:
+        type: array
+        items:
+          type: string
+      error_handling:
+        type: object
+        properties:
+          output:
+            type: string
+        required:
+          - output
+        additionalProperties: false
+    additionalProperties: false
+
+  filterConfig:
+    type: object
+    description: Configuration for the Filter transform.
+    properties:
+      language:
+        type: string
+      keep:
+        type: string
+      error_handling:
+        type: object
+        properties:
+          output:
+            type: string
+        required:
+          - output
+        additionalProperties: false
+    additionalProperties: false
+
+  partitionConfig:
+    type: object
+    description: Configuration for the Partition transform.
+    properties:
+      language:
+        type: string
+      by:
+        type: string
+      outputs:
+        type: array
+        items:
+          type: string
+      unknown_output:
+        type: string
+    additionalProperties: false
+
+  explodeConfig:
+    type: object
+    description: Configuration for the Explode transform.
+    properties:
+      fields:
+        type: array
+        items:
+          type: string
+      cross_product:
+        type: boolean
+    required:
+      - fields
+    additionalProperties: false
+
+  combineConfig:
+    type: object
+    description: Configuration for the Combine transform.
+    properties:
+      language:
+        type: string
+      group_by:
+        type: array
+        items:
+          type: string
+      combine:
+        type: object
+        additionalProperties: true
+    required:
+      - combine
+    additionalProperties: false
+
+  joinConfig:
+    type: object
+    description: Configuration for bounded equijoin transforms.
+    properties:
+      equalities:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      type:
+        type: string
+      fields:
+        type: object
+        additionalProperties: true
+    additionalProperties: false
+
+  flattenConfig:
+    type: object
+    description: Configuration for the Flatten transform (no required fields).
+    properties: {}
+    additionalProperties: false
+
+  assignTimestampsConfig:
+    type: object
+    description: Configuration for the AssignTimestamps transform.
+    properties:
+      language:
+        type: string
+      timestamp:
+        type: string
+      error_handling:
+        type: object
+        properties:
+          output:
+            type: string
+        required:
+          - output
+        additionalProperties: false
+    required:
+      - timestamp
+    additionalProperties: false
+
+  windowIntoConfig:
+    type: object
+    description: Configuration for the WindowInto transform.
+    properties:
+      windowing:
+        $ref: '#/$defs/windowing'
+    required:
+      - windowing
+    additionalProperties: false
+
+  readFromTextConfig:
+    type: object
+    description: Configuration for the ReadFromText file source transform.
+    properties:
+      path:
+        type: string
+      format:
+        type: string
+      schema:
+        type: object
+        additionalProperties: true
+      delimiter:
+        type: string
+      skip_header_lines:
+        type: integer
+    required:
+      - path
+    additionalProperties: false
+
+  writeToTextConfig:
+    type: object
+    description: Configuration for the WriteToText file sink transform.
+    properties:
+      path:
+        type: string
+      format:
+        type: string
+      file_name_suffix:
+        type: string
+      num_shards:
+        type: integer
+    required:
+      - path
+    additionalProperties: false
+
+  readFromKafkaConfig:
+    type: object
+    description: Configuration for the ReadFromKafka source transform.
+    properties:
+      bootstrap_servers:
+        type: string
+      topic:
+        type: string
+      format:
+        type: string
+      schema:
+        type: object
+        additionalProperties: true
+      consumer_config_updates:
+        type: object
+        additionalProperties:
+          type: string
+      auto_offset_reset:
+        type: string
+      error_handling:
+        type: object
+        properties:
+          output:
+            type: string
+        required:
+          - output
+        additionalProperties: false
+    required:
+      - bootstrap_servers
+      - topic
+    additionalProperties: false
+
+  writeToKafkaConfig:
+    type: object
+    description: Configuration for the WriteToKafka sink transform.
+    properties:
+      bootstrap_servers:
+        type: string
+      topic:
+        type: string
+      format:
+        type: string
+      producer_config_updates:
+        type: object
+        additionalProperties:
+          type: string
+      error_handling:
+        type: object
+        properties:
+          output:
+            type: string
+        required:
+          - output
+        additionalProperties: false
+    required:
+      - bootstrap_servers
+      - topic
+    additionalProperties: false

@@ -1,0 +1,8 @@
+{{! Apache-2.0 — Independent local Mustache templates for apache-beam-yaml-java.
+    Always invoked with modelsAsRecords=true; emits immutable Java records or sealed interfaces. }}
+{{#vendorExtensions.x-java-sealed}}
+{{>sealedInterface}}
+{{/vendorExtensions.x-java-sealed}}
+{{^vendorExtensions.x-java-sealed}}
+{{>record}}
+{{/vendorExtensions.x-java-sealed}}

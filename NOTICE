@@ -1,0 +1,10 @@
+apache-beam-yaml-java
+Copyright 2026 apache-beam-yaml-java contributors
+
+This is an independent open-source Java implementation for a versioned subset
+of Apache Beam YAML. It is not an Apache Software Foundation (ASF) project and
+is not affiliated with or endorsed by the ASF.
+
+This project uses Apache Beam Java SDK libraries and schemas derived from
+Apache Beam (https://beam.apache.org/), licensed under the Apache License,
+Version 2.0. See LICENSE for full terms.

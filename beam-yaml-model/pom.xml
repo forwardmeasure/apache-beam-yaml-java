@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.forwardmeasure</groupId>
+    <artifactId>beam-yaml-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+
+  <artifactId>beam-yaml-model</artifactId>
+
+  <name>apache-beam-yaml-java :: Model</name>
+  <description>Schema-generated definition records and handwritten metadata/diagnostics types. No Beam or YAML parser runtime dependency.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-annotations</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+
+    <!-- Provided only at build time for BeamSchemaBinder (never on consumers' runtime classpath) -->
+    <dependency>
+      <groupId>org.snakeyaml</groupId>
+      <artifactId>snakeyaml-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>compile-schema-binder</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+            <configuration>
+              <compileSourceRoots>
+                <compileSourceRoot>${project.basedir}/src/main/binding</compileSourceRoot>
+              </compileSourceRoots>
+              <outputDirectory>${project.build.directory}/binding-classes</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>run-schema-binder</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>java</goal>
+            </goals>
+            <configuration>
+              <mainClass>org.apache.beam.sdk.extensions.yaml.frontend.binding.BeamSchemaBinder</mainClass>
+              <classpathScope>compile</classpathScope>
+              <additionalClasspathElements>
+                <additionalClasspathElement>${project.build.directory}/binding-classes</additionalClasspathElement>
+              </additionalClasspathElements>
+              <arguments>
+                <argument>${project.basedir}/src/main/schema/upstream/${beam.version}/pipeline.schema.yaml</argument>
+                <argument>${project.basedir}/src/main/schema/upstream/${beam.version}/provenance.properties</argument>
+                <argument>${project.basedir}/src/main/schema/supplements/${beam.version}/beam-yaml-supplements.yaml</argument>
+                <argument>${project.build.directory}/generated-binding/beam-yaml-dialect.schema.json</argument>
+                <argument>${project.build.directory}/generated-binding/beam-yaml-binding.openapi.json</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.openapitools</groupId>
+        <artifactId>openapi-generator-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>generate-beam-yaml-model</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <inputSpec>${project.build.directory}/generated-binding/beam-yaml-binding.openapi.json</inputSpec>
+              <output>${project.build.directory}/generated-sources/beam-yaml</output>
+              <generatorName>jaxrs-spec</generatorName>
+              <templateDirectory>${project.basedir}/src/main/openapi-generator/jaxrs-spec</templateDirectory>
+              <additionalProperties>
+                <additionalProperty>modelsAsRecords=true</additionalProperty>
+              </additionalProperties>
+              <modelPackage>org.apache.beam.sdk.extensions.yaml.frontend.model</modelPackage>
+              <generateApis>false</generateApis>
+              <generateModels>true</generateModels>
+              <generateSupportingFiles>false</generateSupportingFiles>
+              <generateApiTests>false</generateApiTests>
+              <generateModelTests>false</generateModelTests>
+              <generateApiDocumentation>false</generateApiDocumentation>
+              <generateModelDocumentation>false</generateModelDocumentation>
+              <typeMappings>
+                <typeMapping>object=com.fasterxml.jackson.databind.JsonNode</typeMapping>
+                <typeMapping>AnyType=com.fasterxml.jackson.databind.JsonNode</typeMapping>
+              </typeMappings>
+              <configOptions>
+                <hideGenerationTimestamp>true</hideGenerationTimestamp>
+                <dateLibrary>java8</dateLibrary>
+                <useJakartaEe>true</useJakartaEe>
+                <useSwaggerAnnotations>false</useSwaggerAnnotations>
+                <disallowAdditionalPropertiesIfNotPresent>true</disallowAdditionalPropertiesIfNotPresent>
+                <openApiNullable>false</openApiNullable>
+                <sourceFolder>.</sourceFolder>
+                <useBeanValidation>false</useBeanValidation>
+              </configOptions>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>add-generated-model-sources</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${project.build.directory}/generated-sources/beam-yaml</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>org.apache.beam.sdk.extensions.yaml.frontend.model</Automatic-Module-Name>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

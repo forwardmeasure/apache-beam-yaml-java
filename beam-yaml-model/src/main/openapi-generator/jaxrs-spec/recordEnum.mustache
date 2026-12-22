@@ -1,0 +1,30 @@
+{{! Apache-2.0 — Nested enum template for Java records. }}  public enum {{#vendorExtensions.x-java-enum}}{{{.}}}{{/vendorExtensions.x-java-enum}}{{^vendorExtensions.x-java-enum}}{{datatypeWithEnum}}{{/vendorExtensions.x-java-enum}}{{#vendorExtensions.x-java-enum-behaviour}} implements {{{.}}}{{/vendorExtensions.x-java-enum-behaviour}} {
+{{#allowableValues}}{{#enumVars}}    {{name}}({{dataType}}.valueOf({{{value}}})){{^-last}},{{/-last}}{{#-last}};{{/-last}}
+{{/enumVars}}{{/allowableValues}}
+
+    private final {{dataType}} value;
+
+    {{#vendorExtensions.x-java-enum}}{{{.}}}{{/vendorExtensions.x-java-enum}}{{^vendorExtensions.x-java-enum}}{{datatypeWithEnum}}{{/vendorExtensions.x-java-enum}}({{dataType}} value) {
+      this.value = value;
+    }
+
+    public {{dataType}} value() {
+      return value;
+    }
+
+    @Override
+    @JsonValue
+    public String toString() {
+      return String.valueOf(value);
+    }
+
+    @JsonCreator
+    public static {{#vendorExtensions.x-java-enum}}{{{.}}}{{/vendorExtensions.x-java-enum}}{{^vendorExtensions.x-java-enum}}{{datatypeWithEnum}}{{/vendorExtensions.x-java-enum}} fromValue({{dataType}} value) {
+      for (var known : values()) {
+        if (known.value.equals(value)) {
+          return known;
+        }
+      }
+      throw new IllegalArgumentException("Unexpected value '" + value + "'");
+    }
+  }

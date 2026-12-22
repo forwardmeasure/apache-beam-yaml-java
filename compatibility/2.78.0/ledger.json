@@ -1,0 +1,26 @@
+{
+  "beamVersion": "2.78.0",
+  "profile": "beam-yaml-java-2.78.0-v1",
+  "upstreamSchemaSha256": "cd9349a5638022976873df28c79f3f12190bb3ed42ecefc19979bd05a954316e",
+  "upstreamTagCommit": "adbb48f0a6cbe686993a95adc3107d9d689b719c",
+  "transformsSchemaDistributed": false,
+  "yamlScalarProfile": "YAML 1.2 Core Schema",
+  "entries": [
+    {"variant": "Create/homogeneous-rows", "provider": "sdk:Create", "runner": "direct", "testId": "RenameContractTest.section3ExamplePassesEndToEnd", "status": "verified"},
+    {"variant": "MapToFields/rename-project", "provider": "sdk:Select", "runner": "direct", "testId": "RenameContractTest.section3ExamplePassesEndToEnd", "status": "verified"},
+    {"variant": "MapToFields/python-expression", "provider": "none", "runner": "direct", "testId": "RenameContractTest.mutation4_pythonLanguageRejectedBeforeSubmission", "status": "unsupported by design"},
+    {"variant": "Flatten/explicit-and-implicit", "provider": "sdk:Flatten", "runner": "direct", "testId": "PipelinePlannerTest.insertsImplicitFlattenForListInputAndSupportsForwardReferences", "status": "verified"},
+    {"variant": "Filter/simple-expression", "provider": "sdk:ParDo", "runner": "direct", "testId": "OperatorsAndStreamingTest.executesFilterExplodeCombineAndFlatten", "status": "verified"},
+    {"variant": "Partition/by-field", "provider": "sdk:ParDo+TupleTag", "runner": "direct", "testId": "OperatorsAndStreamingTest.executesAssignTimestampsIntoFixedWindowsAndPartition", "status": "verified"},
+    {"variant": "Explode/single-array-field", "provider": "sdk:ParDo", "runner": "direct", "testId": "OperatorsAndStreamingTest.executesFilterExplodeCombineAndFlatten", "status": "verified"},
+    {"variant": "Combine/count-sum-per-key", "provider": "sdk:Combine.perKey", "runner": "direct", "testId": "OperatorsAndStreamingTest.executesFilterExplodeCombineAndFlatten", "status": "verified"},
+    {"variant": "Join/bounded-equijoin", "provider": "sdk:CoGroupByKey", "runner": "direct", "testId": "OperatorsAndStreamingTest.executesBoundedEquijoinPreservingOneToManyCardinality", "status": "verified"},
+    {"variant": "WindowInto/fixed-and-late-data", "provider": "sdk:Window", "runner": "direct", "testId": "OperatorsAndStreamingTest.section10_deterministicEventTimeAndLateDataWithTestStream", "status": "verified"},
+    {"variant": "AssignTimestamps/field", "provider": "sdk:WithTimestamps", "runner": "direct", "testId": "OperatorsAndStreamingTest.executesAssignTimestampsIntoFixedWindowsAndPartition", "status": "verified"},
+    {"variant": "ReadFromText/WriteToText", "provider": "sdk:TextIO", "runner": "direct", "testId": "FileBindingsTest.readsFiltersAndWritesCsvEndToEndAndEnforcesPathAllowlist", "status": "verified"},
+    {"variant": "ReadFromKafka/WriteToKafka", "provider": "sdk:KafkaIO", "runner": "direct+testcontainers", "testId": "KafkaBindingsIT (write, read+filter+project, topic-to-topic)", "status": "verified"},
+    {"variant": "RenameContract/Flink120", "provider": "sdk:Create+Select", "runner": "flink-1.20", "testId": "FlinkRunnerIT.executesRenameContractOnFlink120Runner", "status": "verified"},
+    {"variant": "KafkaToKafka/Flink120", "provider": "sdk:KafkaIO+Filter", "runner": "flink-1.20+testcontainers", "testId": "FlinkRunnerIT.executesKafkaToKafkaYamlPipelineOnFlink120WithTestcontainers", "status": "verified"},
+    {"variant": "PyTransform/arbitrary-python", "provider": "none", "runner": "none", "testId": "PipelinePlannerTest.rejectsPythonLanguageWithoutFallback", "status": "unsupported by design"}
+  ]
+}
