@@ -1021,12 +1021,51 @@ public final class PipelinePlanner {
         }
       }
       default -> {
-        diagnostics.add(
-            Diagnostic.error(
-                "FEATURE_001",
-                sourceMap.originOf(node.yamlPath + ".type"),
-                "No planner rule registered for transform type \"" + type + "\""));
-        return null;
+        if (binding.source()) {
+          RowContract schema =
+              parseDeclaredSchema(
+                  cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
+          if (schema == null) {
+            schema =
+                new RowContract(
+                    List.of(
+                        FieldContract.of("key", FieldType.STRING, true),
+                        FieldContract.of("value", FieldType.STRING, false)));
+          }
+          Boundedness boundedness =
+              cfg.has("max_num_records")
+                      || cfg.has("end_timestamp_ms")
+                      || cfg.path("bounded_to_latest").asBoolean(false)
+                      || cfg.has("query")
+                      || cfg.has("path")
+                  ? Boundedness.BOUNDED
+                  : Boundedness.UNBOUNDED;
+          CollectionContract out = new CollectionContract(schema, boundedness, node.windowing);
+          outputs.put("main", out);
+          if (binding.supportsErrorOutput()) {
+            addErrorOutputIfDeclared(outputs, cfg, out);
+          }
+        } else if (binding.sink()) {
+          CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
+          if (input == null) {
+            return null;
+          }
+        } else {
+          CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
+          if (input == null) {
+            return null;
+          }
+          RowContract declared =
+              parseDeclaredSchema(
+                  cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
+          CollectionContract out =
+              new CollectionContract(
+                  declared != null ? declared : input.schema(), input.boundedness(), input.window());
+          outputs.put("main", out);
+          if (binding.supportsErrorOutput()) {
+            addErrorOutputIfDeclared(outputs, cfg, input);
+          }
+        }
       }
     }
     return outputs;
