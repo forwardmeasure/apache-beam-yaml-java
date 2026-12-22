@@ -19,8 +19,9 @@
    - **Tier 1 (default CI):** Embedded Apache Flink 2.2 `[local]` MiniCluster and Spark 4.2 `local[2]` (with `spark-connect-shims_2.13` excluded so real Spark `4.2.1` classes load instead of Connect stubs) + real `apache/kafka-native:3.8.0` via Testcontainers 2.0.5 (Docker 29+ compatible) with Awaitility polling.
      - `KafkaBindingsIT`: write, read+filter+project, and two-topic round-trip.
      - `FlinkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Flink 2.2 → Kafka**.
-     - `SparkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Spark 4.2 → Kafka**.
-   - **Tier 2 (opt-in full cluster):** `FlinkClusterContainerIT` (`-DflinkClusterIT=true`) starts containerized Flink 2.2 (`flink:2.2.1-java21`) JobManager + TaskManager + Kafka on a shared Docker `Network` with internal DNS aliases (`kafka:9092`, `jobmanager`) to verify packaging, TaskManager registration, and network isolation.
+     - `SparkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Spark 4.2 → Kafka** (`SparkRunner`).
+     - `SparkStructuredStreamingRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Spark Structured Streaming 4.2 → Kafka** (`SparkStructuredStreamingRunner`, with standard Spark 4 `--add-opens` flags for JDK 25 Kryo).
+   - **Tier 2 (opt-in full cluster):** `FlinkClusterContainerIT` (`-DflinkClusterIT=true`) starts containerized Flink 2.2 (`flink:2.2.1-java21`) JobManager + TaskManager + Kafka on a shared Docker `Network` with internal DNS aliases (`kafka:9092`, `jobmanager`) to verify REST readiness, TaskManager registration, and Docker network wiring. Note: it does not yet submit a Beam YAML job into the remote JobManager.
 
 ## Commands
 

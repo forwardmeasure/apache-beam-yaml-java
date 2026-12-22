@@ -23,6 +23,8 @@
     {"variant": "KafkaToKafka/Flink22", "provider": "sdk:KafkaIO+Filter", "runner": "flink-2.2+testcontainers", "testId": "FlinkRunnerIT.executesKafkaToKafkaYamlPipelineOnFlink22WithTestcontainersAndAwaitility", "status": "verified"},
     {"variant": "RenameContract/Spark42", "provider": "sdk:Create+Select", "runner": "spark-4.2", "testId": "SparkRunnerIT.executesRenameContractOnSpark42Runner", "status": "verified"},
     {"variant": "KafkaToKafka/Spark42", "provider": "sdk:KafkaIO+Filter", "runner": "spark-4.2+testcontainers", "testId": "SparkRunnerIT.executesKafkaToKafkaYamlPipelineOnSpark42WithTestcontainersAndAwaitility", "status": "verified"},
+    {"variant": "RenameContract/SparkStructuredStreaming42", "provider": "sdk:Create+Select", "runner": "spark-structured-streaming-4.2", "testId": "SparkStructuredStreamingRunnerIT.executesRenameContractOnSparkStructuredStreaming42", "status": "verified"},
+    {"variant": "KafkaToKafka/SparkStructuredStreaming42", "provider": "sdk:KafkaIO+Filter", "runner": "spark-structured-streaming-4.2+testcontainers", "testId": "SparkStructuredStreamingRunnerIT.executesKafkaToKafkaYamlPipelineOnSparkStructuredStreaming42WithTestcontainers", "status": "verified"},
     {"variant": "PyTransform/arbitrary-python", "provider": "none", "runner": "none", "testId": "PipelinePlannerTest.rejectsPythonLanguageWithoutFallback", "status": "unsupported by design"}
   ]
 }
