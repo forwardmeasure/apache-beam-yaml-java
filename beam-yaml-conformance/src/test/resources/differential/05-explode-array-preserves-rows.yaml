@@ -1,0 +1,24 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Tagged
+      config:
+        elements:
+          - {customer_id: "001", tag: ["vip", "eu"]}
+          - {customer_id: "002", tag: ["vip"]}
+          - {customer_id: "003", tag: ["eu", "eu"]}
+    - type: Explode
+      name: Exploded
+      input: Tagged
+      config:
+        fields: [tag]
+tests:
+  - name: Diff005
+    expected_outputs:
+      - name: Exploded
+        elements:
+          - {customer_id: "001", tag: "vip"}
+          - {customer_id: "001", tag: "eu"}
+          - {customer_id: "002", tag: "vip"}
+          - {customer_id: "003", tag: "eu"}
+          - {customer_id: "003", tag: "eu"}

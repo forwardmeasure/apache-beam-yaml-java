@@ -661,7 +661,10 @@ public final class YamlParser {
         Set<String> seenKeys = new LinkedHashSet<>();
         for (NodeTuple tuple : map.getValue()) {
           Node keyNode = tuple.getKeyNode();
-          if (keyNode instanceof ScalarNode kScalar && Tag.MERGE.equals(kScalar.getTag()) && !policy.allowAliases()) {
+          if (keyNode instanceof ScalarNode kScalar
+              && (Tag.MERGE.equals(kScalar.getTag())
+                  || ("<<".equals(kScalar.getValue()) && kScalar.getScalarStyle() == ScalarStyle.PLAIN))
+              && !policy.allowAliases()) {
             diagnostics.add(
                 Diagnostic.error(
                     "POLICY_005",

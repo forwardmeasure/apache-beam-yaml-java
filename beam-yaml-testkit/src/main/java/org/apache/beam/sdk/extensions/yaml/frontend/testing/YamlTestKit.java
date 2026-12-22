@@ -151,8 +151,42 @@ public final class YamlTestKit {
     }
 
     // Compile graph with replacements directly on this test's fresh Pipeline
+    Set<String> targetNodes = new LinkedHashSet<>();
+    for (TestElementsSpec spec : tc.expectedOutputs()) {
+      OutputRef ref = OutputRef.parse(spec.name());
+      if (plan.node(ref.transform()).isEmpty()) {
+        diagnostics.add(testError(name, "TEST_005", "expected_outputs references unknown output \"" + spec.name() + "\""));
+        return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
+      }
+      targetNodes.add(ref.transform());
+    }
+    for (TestElementsSpec spec : tc.expectedInputs()) {
+      PlannedNode consumer = plan.node(spec.name()).orElse(null);
+      if (consumer == null || consumer.inputs().size() != 1) {
+        diagnostics.add(testError(name, "TEST_006", "expected_inputs requires a single-input transform \"" + spec.name() + "\""));
+        return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
+      }
+      targetNodes.add(consumer.inputs().get(0).source().transform());
+    }
+    if (targetNodes.isEmpty()) {
+      diagnostics.add(testError(name, "TEST_011", "Test case declares neither expected_outputs nor expected_inputs"));
+      return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
+    }
+
+    // Reject overlapping mock_outputs / mock_inputs on the same transform
+    for (TestElementsSpec mo : tc.mockOutputs()) {
+      OutputRef ref = OutputRef.parse(mo.name());
+      if (mockInputs.containsKey(ref.transform())) {
+        diagnostics.add(testError(name, "TEST_012", "Overlapping mock_outputs and mock_inputs on \"" + ref.transform() + "\""));
+        return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
+      }
+    }
+
+    // Trace backwards from assertion targets to mock boundaries so unreachable branches never execute
+    Set<String> requiredNodes = computeRequiredNodes(plan, targetNodes, mockOutputs.keySet(), mockInputs.keySet());
+
     Outcome<CompiledPipeline> compiledOutcome =
-        compileOntoPipeline(plan, pipeline, mockOutputs, mockInputs);
+        compileOntoPipeline(plan, pipeline, mockOutputs, mockInputs, requiredNodes);
     if (compiledOutcome.isFailure()) {
       return new TestSuiteReport.TestCaseResult(name, false, compiledOutcome.diagnostics());
     }
@@ -219,16 +253,63 @@ public final class YamlTestKit {
     }
   }
 
+  private static Set<String> computeRequiredNodes(
+      ExecutionPlan plan,
+      Set<String> targetNodes,
+      Set<OutputRef> mockedOutputs,
+      Set<String> mockedInputs) {
+    Set<String> required = new LinkedHashSet<>();
+    java.util.ArrayDeque<String> stack = new java.util.ArrayDeque<>(targetNodes);
+    while (!stack.isEmpty()) {
+      String id = stack.pop();
+      if (!required.add(id)) {
+        continue;
+      }
+      PlannedNode node = plan.node(id).orElse(null);
+      if (node == null) {
+        continue;
+      }
+      boolean allOutputsMocked =
+          !node.outputs().isEmpty()
+              && node.outputs().keySet().stream()
+                  .allMatch(
+                      port ->
+                          mockedOutputs.contains(
+                              "main".equals(port)
+                                  ? OutputRef.main(node.nodeId())
+                                  : OutputRef.of(node.nodeId(), port)));
+      if (allOutputsMocked || mockedInputs.contains(id)) {
+        continue;
+      }
+      for (PlannedEdge edge : node.inputs()) {
+        String upstreamId = edge.source().transform();
+        OutputRef upstreamRef = edge.source();
+        boolean upstreamMocked =
+            mockedOutputs.contains(upstreamRef)
+                || (upstreamRef.isMain()
+                    && mockedOutputs.contains(OutputRef.of(upstreamId, "main")));
+        if (!upstreamMocked) {
+          stack.push(upstreamId);
+        }
+      }
+    }
+    return required;
+  }
+
   private Outcome<CompiledPipeline> compileOntoPipeline(
       ExecutionPlan plan,
       Pipeline pipeline,
       Map<OutputRef, PCollection<Row>> mockOutputs,
-      Map<String, PCollection<Row>> mockInputs) {
+      Map<String, PCollection<Row>> mockInputs,
+      Set<String> requiredNodes) {
 
     Map<OutputRef, PCollection<Row>> produced = new LinkedHashMap<>(mockOutputs);
     var bindings = yaml.compiler().bindings();
 
     for (PlannedNode node : plan.nodes()) {
+      if (!requiredNodes.contains(node.nodeId())) {
+        continue;
+      }
       boolean allMocked =
           !node.outputs().isEmpty()
               && node.outputs().keySet().stream()

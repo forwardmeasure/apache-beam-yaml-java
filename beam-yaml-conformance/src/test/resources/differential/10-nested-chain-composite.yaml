@@ -1,0 +1,24 @@
+pipeline:
+  transforms:
+    - type: chain
+      name: Stage
+      transforms:
+        - type: Create
+          name: Seed
+          config:
+            elements:
+              - {customer_id: "001", country: "GB"}
+              - {customer_id: "002", country: "CA"}
+        - type: MapToFields
+          name: Clean
+          config:
+            fields:
+              id: customer_id
+              region: country
+tests:
+  - name: Diff010
+    expected_outputs:
+      - name: Stage/Clean
+        elements:
+          - {id: "001", region: "GB"}
+          - {id: "002", region: "CA"}

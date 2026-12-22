@@ -1,0 +1,22 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Orders
+      config:
+        elements:
+          - {order_id: "o1", region: "GB", amount: 100}
+          - {order_id: "o2", region: "GB", amount: 25}
+          - {order_id: "o3", region: "US", amount: 500}
+          - {order_id: "o4", region: "CA", amount: 75}
+    - type: Filter
+      name: Filtered
+      input: Orders
+      config:
+        keep: "(region == 'GB' || region == 'CA') && amount >= 50"
+tests:
+  - name: Diff003
+    expected_outputs:
+      - name: Filtered
+        elements:
+          - {order_id: "o1", region: "GB", amount: 100}
+          - {order_id: "o4", region: "CA", amount: 75}

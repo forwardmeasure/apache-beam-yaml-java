@@ -1,0 +1,14 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Customers
+      config:
+        elements:
+          - {customer_id: "001"}
+    - type: MapToFields
+      name: Bad
+      input: Customers
+      config:
+        language: python
+        fields:
+          id: "lambda x: x.customer_id"

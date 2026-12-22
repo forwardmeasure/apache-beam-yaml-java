@@ -1,0 +1,136 @@
+{
+  "manifestVersion": "1.0",
+  "upstreamBeamVersion": "2.78.0",
+  "upstreamTagCommit": "adbb48f0a6cbe686993a95adc3107d9d689b719c",
+  "note": "Independently authored differential fixtures grounded in published Apache Beam YAML docs and verified against Beam 2.78.0 Java SDK controls. No upstream Python is executed during builds.",
+  "fixtures": [
+    {
+      "id": "DIFF-001",
+      "file": "01-create-map-duplicates.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml-udf/",
+      "variant": "MapToFields/rename-project",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Project",
+      "expectedFields": ["id", "jurisdiction"],
+      "expectedTypes": ["STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-002",
+      "file": "02-chain-shorthand-equivalence.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml/",
+      "variant": "chain/implicit-wiring",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Project",
+      "expectedFields": ["id", "jurisdiction"],
+      "expectedTypes": ["STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-003",
+      "file": "03-filter-and-null-semantics.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml-udf/",
+      "variant": "Filter/boolean-and-comparison",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Filtered",
+      "expectedFields": ["order_id", "region", "amount"],
+      "expectedTypes": ["STRING", "STRING", "INT64"]
+    },
+    {
+      "id": "DIFF-004",
+      "file": "04-flatten-preserves-duplicates.yaml",
+      "sourceDoc": "https://beam.apache.org/releases/yamldoc/current/",
+      "variant": "Flatten/implicit-list-input",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Projected",
+      "expectedFields": ["id"],
+      "expectedTypes": ["STRING"]
+    },
+    {
+      "id": "DIFF-005",
+      "file": "05-explode-array-preserves-rows.yaml",
+      "sourceDoc": "https://beam.apache.org/releases/yamldoc/current/",
+      "variant": "Explode/single-array-field",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Exploded",
+      "expectedFields": ["customer_id", "tag"],
+      "expectedTypes": ["STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-006",
+      "file": "06-combine-count-sum-per-key.yaml",
+      "sourceDoc": "https://beam.apache.org/releases/yamldoc/current/",
+      "variant": "Combine/count-sum-per-key",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Summary",
+      "expectedFields": ["region", "order_count", "total_amount"],
+      "expectedTypes": ["STRING", "INT64", "INT64"]
+    },
+    {
+      "id": "DIFF-007",
+      "file": "07-bounded-equijoin-one-to-many.yaml",
+      "sourceDoc": "https://beam.apache.org/releases/yamldoc/current/",
+      "variant": "Join/bounded-equijoin",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Joined",
+      "expectedFields": ["left_cid", "left_tier", "right_cid", "right_oid"],
+      "expectedTypes": ["STRING", "STRING", "STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-008",
+      "file": "08-partition-with-unknown.yaml",
+      "sourceDoc": "https://beam.apache.org/releases/yamldoc/current/",
+      "variant": "Partition/by-field",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Split.other",
+      "expectedFields": ["id", "region"],
+      "expectedTypes": ["STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-009",
+      "file": "09-map-duplicate-source-field.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml-udf/",
+      "variant": "MapToFields/duplicate-source-alias",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Aliased",
+      "expectedFields": ["primary_id", "copy_id", "country"],
+      "expectedTypes": ["STRING", "STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-010",
+      "file": "10-nested-chain-composite.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml/",
+      "variant": "composite/scoped-chain",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "pass",
+      "expectedOutput": "Stage/Clean",
+      "expectedFields": ["id", "region"],
+      "expectedTypes": ["STRING", "STRING"]
+    },
+    {
+      "id": "DIFF-011",
+      "file": "11-reject-python-udf.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml-udf/",
+      "variant": "MapToFields/python-expression",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "reject",
+      "expectedErrorCode": "FEATURE_002"
+    },
+    {
+      "id": "DIFF-012",
+      "file": "12-reject-yaml-expr-code.yaml",
+      "sourceDoc": "https://beam.apache.org/documentation/sdks/yaml-udf/",
+      "variant": "MapToFields/arbitrary-expression",
+      "provenance": "independently-authored-equivalent",
+      "expectedOutcome": "reject",
+      "expectedErrorCode": "FEATURE_004"
+    }
+  ]
+}

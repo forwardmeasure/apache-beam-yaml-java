@@ -1,5 +1,6 @@
 package org.apache.beam.sdk.extensions.yaml.frontend.io.kafka;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -232,11 +233,15 @@ class KafkaBindingsIT {
     List<String> received = new ArrayList<>();
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props)) {
       consumer.subscribe(List.of(topic));
-      long deadline = System.currentTimeMillis() + timeout.toMillis();
-      while (received.size() < expectedCount && System.currentTimeMillis() < deadline) {
-        ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(300));
-        records.forEach(r -> received.add(r.key() + "=" + r.value()));
-      }
+      await()
+          .atMost(timeout)
+          .pollInterval(Duration.ofMillis(200))
+          .untilAsserted(
+              () -> {
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(200));
+                records.forEach(r -> received.add(r.key() + "=" + r.value()));
+                assertEquals(expectedCount, received.size());
+              });
     }
     return received;
   }

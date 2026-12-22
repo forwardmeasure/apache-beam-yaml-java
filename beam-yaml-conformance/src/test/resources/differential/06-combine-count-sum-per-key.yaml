@@ -1,0 +1,28 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Sales
+      config:
+        elements:
+          - {region: "GB", amount: 10}
+          - {region: "GB", amount: 25}
+          - {region: "CA", amount: 15}
+          - {region: "CA", amount: 15}
+    - type: Combine
+      name: Summary
+      input: Sales
+      config:
+        group_by: [region]
+        combine:
+          order_count:
+            fn: count
+          total_amount:
+            fn: sum
+            value: amount
+tests:
+  - name: Diff006
+    expected_outputs:
+      - name: Summary
+        elements:
+          - {region: "GB", order_count: 2, total_amount: 35}
+          - {region: "CA", order_count: 2, total_amount: 30}

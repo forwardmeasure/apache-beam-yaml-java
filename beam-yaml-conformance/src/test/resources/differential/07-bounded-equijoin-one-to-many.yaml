@@ -1,0 +1,31 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Customers
+      config:
+        elements:
+          - {cid: "001", tier: "gold"}
+          - {cid: "002", tier: "silver"}
+    - type: Create
+      name: Orders
+      config:
+        elements:
+          - {cid: "001", oid: "o1"}
+          - {cid: "001", oid: "o2"}
+          - {cid: "003", oid: "o3"}
+    - type: Join
+      name: Joined
+      input:
+        left: Customers
+        right: Orders
+      config:
+        type: inner
+        equalities:
+          - {left: cid, right: cid}
+tests:
+  - name: Diff007
+    expected_outputs:
+      - name: Joined
+        elements:
+          - {left_cid: "001", left_tier: "gold", right_cid: "001", right_oid: "o1"}
+          - {left_cid: "001", left_tier: "gold", right_cid: "001", right_oid: "o2"}

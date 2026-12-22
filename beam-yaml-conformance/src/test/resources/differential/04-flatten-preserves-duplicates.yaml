@@ -1,0 +1,29 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: A
+      config:
+        elements:
+          - {id: "001"}
+          - {id: "002"}
+    - type: Create
+      name: B
+      config:
+        elements:
+          - {id: "002"}
+          - {id: "003"}
+    - type: MapToFields
+      name: Projected
+      input: [A, B]
+      config:
+        fields:
+          id: id
+tests:
+  - name: Diff004
+    expected_outputs:
+      - name: Projected
+        elements:
+          - {id: "001"}
+          - {id: "002"}
+          - {id: "002"}
+          - {id: "003"}

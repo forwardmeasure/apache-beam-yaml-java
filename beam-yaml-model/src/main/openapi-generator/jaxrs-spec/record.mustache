@@ -14,7 +14,7 @@ public record {{classname}}(
 {{/vendorExtensions.x-java-omit}}{{/vars}}) implements java.io.Serializable{{#vendorExtensions.x-java-behaviour}}, {{{.}}}{{/vendorExtensions.x-java-behaviour}} {
 
   public {{classname}} {
-{{#vars}}{{#isContainer}}{{^vendorExtensions.x-java-type}}{{#defaultValue}}    {{name}} = {{name}} == null ? {{#isMap}}java.util.Map.of(){{/isMap}}{{^isMap}}{{#uniqueItems}}java.util.Set.of(){{/uniqueItems}}{{^uniqueItems}}java.util.List.of(){{/uniqueItems}}{{/isMap}} : {{#isMap}}java.util.Map{{/isMap}}{{^isMap}}{{#uniqueItems}}java.util.Set{{/uniqueItems}}{{^uniqueItems}}java.util.List{{/uniqueItems}}{{/isMap}}.copyOf({{name}});
+{{#vars}}{{#isContainer}}{{^vendorExtensions.x-java-type}}{{#defaultValue}}    {{name}} = {{name}} == null ? {{#isMap}}java.util.Map.of(){{/isMap}}{{^isMap}}{{#uniqueItems}}java.util.Set.of(){{/uniqueItems}}{{^uniqueItems}}java.util.List.of(){{/uniqueItems}}{{/isMap}} : {{#isMap}}java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>({{name}})){{/isMap}}{{^isMap}}{{#uniqueItems}}java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>({{name}})){{/uniqueItems}}{{^uniqueItems}}java.util.List.copyOf({{name}}){{/uniqueItems}}{{/isMap}};
 {{/defaultValue}}{{/vendorExtensions.x-java-type}}{{/isContainer}}{{/vars}}{{#vendorExtensions.x-java-values}}    {{member}} = {{{by}}}({{member}});
 {{/vendorExtensions.x-java-values}}{{#vendorExtensions.x-java-check}}    {{{.}}}({{#vars}}{{^vendorExtensions.x-java-omit}}{{name}}{{^-last}}, {{/-last}}{{/vendorExtensions.x-java-omit}}{{/vars}});
 {{/vendorExtensions.x-java-check}}  }

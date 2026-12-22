@@ -566,21 +566,21 @@ public final class PipelinePlanner {
       }
     }
 
-    Deque<String> ready = new ArrayDeque<>();
+    java.util.PriorityQueue<String> ready = new java.util.PriorityQueue<>();
     for (Map.Entry<String, Integer> e : inDegree.entrySet()) {
       if (e.getValue() == 0) {
-        ready.addLast(e.getKey());
+        ready.add(e.getKey());
       }
     }
 
     List<DraftNode> ordered = new ArrayList<>(drafts.size());
     while (!ready.isEmpty()) {
-      String id = ready.removeFirst();
+      String id = ready.poll();
       ordered.add(byId.get(id));
       for (String next : dependents.get(id)) {
         int remaining = inDegree.merge(next, -1, Integer::sum);
         if (remaining == 0) {
-          ready.addLast(next);
+          ready.add(next);
         }
       }
     }
@@ -1400,7 +1400,11 @@ public final class PipelinePlanner {
     ObjectNode root = JSON.createObjectNode();
     root.put("profile", profile);
     ArrayNode arr = root.putArray("nodes");
-    for (PlannedNode n : nodes) {
+    List<PlannedNode> canonicalNodes =
+        nodes.stream()
+            .sorted(java.util.Comparator.comparing(PlannedNode::nodeId))
+            .toList();
+    for (PlannedNode n : canonicalNodes) {
       ObjectNode obj = arr.addObject();
       obj.put("id", n.nodeId());
       obj.put("type", n.type());
@@ -1411,9 +1415,10 @@ public final class PipelinePlanner {
         obj.set("config", canonicalizeJson(n.config()));
       }
       ArrayNode edges = obj.putArray("edges");
-      for (PlannedEdge e : n.inputs()) {
-        edges.add(e.inputPort() + "=" + e.source().format());
-      }
+      n.inputs().stream()
+          .map(e -> e.inputPort() + "=" + e.source().format())
+          .sorted()
+          .forEach(edges::add);
       ObjectNode outs = obj.putObject("outputs");
       for (Map.Entry<String, CollectionContract> out : n.outputs().entrySet()) {
         ObjectNode oc = outs.putObject(out.getKey());

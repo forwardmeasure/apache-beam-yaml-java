@@ -1,5 +1,6 @@
 package org.apache.beam.sdk.extensions.yaml.frontend.it.flink;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,9 +46,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Executes compiled pure-Java Beam YAML pipelines on Apache Beam's classic Java Flink 1.20 runner,
- * including an end-to-end Testcontainers Kafka -> Flink -> Kafka pipeline (zero Python, zero
- * expansion service, zero Mockito).
+ * Tier 1 integration suite: embedded Apache Flink 1.20 {@code [local]} MiniCluster + real
+ * Testcontainers Kafka broker with Awaitility polling (fast feedback, zero Mockito).
  */
 @Testcontainers(disabledWithoutDocker = true)
 class FlinkRunnerIT {
@@ -67,7 +67,7 @@ class FlinkRunnerIT {
   }
 
   @Test
-  void executesKafkaToKafkaYamlPipelineOnFlink120WithTestcontainers()
+  void executesKafkaToKafkaYamlPipelineOnFlink120WithTestcontainersAndAwaitility()
       throws ExecutionException, InterruptedException {
     String inTopic = "flink-in-" + UUID.randomUUID();
     String outTopic = "flink-out-" + UUID.randomUUID();
@@ -131,13 +131,18 @@ class FlinkRunnerIT {
     List<String> received = new ArrayList<>();
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(cProps)) {
       consumer.subscribe(List.of(outTopic));
-      long deadline = System.currentTimeMillis() + 20_000;
-      while (received.size() < 3 && System.currentTimeMillis() < deadline) {
-        ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(300));
-        records.forEach(r -> received.add(r.key() + "=" + r.value()));
-      }
+      await()
+          .atMost(Duration.ofSeconds(20))
+          .pollInterval(Duration.ofMillis(250))
+          .untilAsserted(
+              () -> {
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(200));
+                records.forEach(r -> received.add(r.key() + "=" + r.value()));
+                assertEquals(
+                    List.of("001=GB", "002=CA", "002=CA"),
+                    received.stream().sorted().toList());
+              });
     }
-    assertEquals(List.of("001=GB", "002=CA", "002=CA"), received.stream().sorted().toList());
   }
 
   private static FlinkPipelineOptions localFlinkOptions() {

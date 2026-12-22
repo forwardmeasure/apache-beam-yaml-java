@@ -1,0 +1,24 @@
+pipeline:
+  type: chain
+  transforms:
+    - type: Create
+      name: Customers
+      config:
+        elements:
+          - {customer_id: "001", country: "GB"}
+          - {customer_id: "002", country: "CA"}
+          - {customer_id: "002", country: "CA"}
+    - type: MapToFields
+      name: Project
+      config:
+        fields:
+          id: customer_id
+          jurisdiction: country
+tests:
+  - name: Diff002
+    expected_outputs:
+      - name: Project
+        elements:
+          - {id: "001", jurisdiction: "GB"}
+          - {id: "002", jurisdiction: "CA"}
+          - {id: "002", jurisdiction: "CA"}

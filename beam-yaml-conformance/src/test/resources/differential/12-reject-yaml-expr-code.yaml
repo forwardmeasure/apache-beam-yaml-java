@@ -1,0 +1,13 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Customers
+      config:
+        elements:
+          - {customer_id: "001"}
+    - type: MapToFields
+      name: Bad
+      input: Customers
+      config:
+        fields:
+          id: "customer_id.toUpperCase()"

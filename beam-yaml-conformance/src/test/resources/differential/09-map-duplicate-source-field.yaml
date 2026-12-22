@@ -1,0 +1,21 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Customers
+      config:
+        elements:
+          - {customer_id: "001", country: "GB"}
+    - type: MapToFields
+      name: Aliased
+      input: Customers
+      config:
+        fields:
+          primary_id: customer_id
+          copy_id: customer_id
+          country: country
+tests:
+  - name: Diff009
+    expected_outputs:
+      - name: Aliased
+        elements:
+          - {primary_id: "001", copy_id: "001", country: "GB"}

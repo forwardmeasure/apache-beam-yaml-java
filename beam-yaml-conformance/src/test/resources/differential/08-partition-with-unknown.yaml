@@ -1,0 +1,23 @@
+pipeline:
+  transforms:
+    - type: Create
+      name: Rows
+      config:
+        elements:
+          - {id: "001", region: "GB"}
+          - {id: "002", region: "US"}
+          - {id: "003", region: "JP"}
+    - type: Partition
+      name: Split
+      input: Rows
+      config:
+        by: region
+        outputs: [GB]
+        unknown_output: other
+tests:
+  - name: Diff008
+    expected_outputs:
+      - name: Split.other
+        elements:
+          - {id: "002", region: "US"}
+          - {id: "003", region: "JP"}
