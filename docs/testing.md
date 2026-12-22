@@ -17,11 +17,13 @@
    - `PropertyAndScaleTest`: 25 seeded random DAGs verifying declaration-order-invariant SHA-256 digests and cycle-injection rejection, plus **10,000-node chain**, **10,000-node wide fan-out**, and **500-layer repeated diamond** (avoiding exponential naive expansion) tests.
 5. **Two-tier Testcontainers + Flink / Spark integration (`beam-yaml-bindings-kafka`, `beam-yaml-flink-it`, `beam-yaml-spark-it`):**
    - **Tier 1 (default CI):** Embedded Apache Flink 2.2 `[local]` MiniCluster and Spark 4.2 `local[2]` (with `spark-connect-shims_2.13` excluded so real Spark `4.2.1` classes load instead of Connect stubs) + real `apache/kafka-native:3.8.0` via Testcontainers 2.0.5 (Docker 29+ compatible) with Awaitility polling.
-     - `KafkaBindingsIT`: write, read+filter+project, and two-topic round-trip.
-     - `FlinkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Flink 2.2 → Kafka**.
-     - `SparkRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Spark 4.2 → Kafka** (`SparkRunner`).
-     - `SparkStructuredStreamingRunnerIT`: `examples/rename.yaml` and end-to-end **Kafka → Spark Structured Streaming 4.2 → Kafka** (`SparkStructuredStreamingRunner`, with standard Spark 4 `--add-opens` flags for JDK 25 Kryo).
-   - **Tier 2 (opt-in full cluster):** `FlinkClusterContainerIT` (`-DflinkClusterIT=true`) starts containerized Flink 2.2 (`flink:2.2.1-java21`) JobManager + TaskManager + Kafka on a shared Docker `Network` with internal DNS aliases (`kafka:9092`, `jobmanager`) to verify REST readiness, TaskManager registration, and Docker network wiring. Note: it does not yet submit a Beam YAML job into the remote JobManager.
+     - `KafkaBindingsIT`: write, read+filter+project, two-topic round-trip, and `BIND_005` blank config rejection (`4/4`).
+     - `FlinkRunnerIT`: `examples/rename.yaml`, stateless Kafka → Flink 2.2 → Kafka, stateful **Kafka → `Combine(count)` → Kafka**, empty-topic `max_read_time` clean termination, and zero-match filter (`5/5`).
+     - `SparkRunnerIT`: `examples/rename.yaml`, stateless Kafka → Spark 4.2 → Kafka, stateful **Kafka → `Combine(count)` → Kafka**, and zero-match filter (`4/4`).
+     - `SparkStructuredStreamingRunnerIT`: `examples/rename.yaml`, stateless Kafka → Spark Structured Streaming 4.2 → Kafka, empty-topic `max_read_time` clean termination, and a regression guard documenting the upstream Beam `2.78.0` + Spark `4.2.1` Catalyst `StaticInvoke` bug on `Combine.perKey` (`CoderHelpers.fromByteArray(InternalRow, Coder)`) (`4/4`).
+   - **Tier 2 (opt-in full containerized clusters):**
+     - `FlinkClusterContainerIT` (`-DflinkClusterIT=true`, `3/3`): starts containerized Flink 2.2 (`flink:2.2.1-java21`) JobManager + TaskManager + Kafka on a shared Docker `Network` (`kafka:19092`, `jobmanager`), verifies REST `/overview`, **submits a real remote Beam YAML `ReadFromKafka → Filter → Combine(count) → MapToFields → WriteToKafka` job** executing inside the TaskManager, and verifies **TaskManager stop/replacement failover recovery** followed by a second remote job.
+     - `SparkClusterContainerIT` (`-DsparkClusterIT=true`, `2/2`): starts containerized Spark `4.2.1` (`apache/spark:4.2.1`) Master + Worker + Kafka on a shared Docker `Network`, verifies Master `/json/` worker registration (`aliveworkers: 1`, `cores: 2`), and verifies worker stop/restart re-registration.
 
 ## Commands
 
@@ -29,6 +31,9 @@
 # Default full verification (all unit, differential, property, 10k-node scale, and Tier 1 Testcontainers ITs)
 ./mvnw -B -ntp clean verify
 
-# Opt-in Tier 2 full containerized Flink 2.2 cluster IT
+# Opt-in Tier 2 full containerized Flink 2.2 cluster IT (remote job submission + TaskManager failover)
 ./mvnw -B -ntp -pl :beam-yaml-flink-it -DflinkClusterIT=true verify
+
+# Opt-in Tier 2 full containerized Spark 4.2.1 cluster IT (Master + Worker + restart recovery)
+./mvnw -B -ntp -pl :beam-yaml-spark-it -DsparkClusterIT=true verify
 ```

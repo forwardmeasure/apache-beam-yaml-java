@@ -56,8 +56,13 @@ public final class KafkaBindings {
       public Map<String, PCollection<Row>> apply(
           Pipeline pipeline, PlannedNode node, Map<String, PCollection<Row>> inputs) {
         JsonNode cfg = node.config();
-        String bootstrap = cfg.path("bootstrap_servers").asText();
-        String topic = cfg.path("topic").asText();
+        String bootstrap = cfg.path("bootstrap_servers").asText("");
+        String topic = cfg.path("topic").asText("");
+        if (bootstrap.isBlank() || topic.isBlank()) {
+          throw new IllegalArgumentException(
+              "ReadFromKafka requires non-blank 'bootstrap_servers' and 'topic' at "
+                  + node.nodeId());
+        }
         String autoOffset = cfg.path("auto_offset_reset").asText("earliest");
 
         Map<String, Object> consumerUpdates = new HashMap<>();
@@ -80,6 +85,12 @@ public final class KafkaBindings {
 
         if (cfg.has("max_num_records") && cfg.get("max_num_records").canConvertToLong()) {
           read = read.withMaxNumRecords(cfg.get("max_num_records").longValue());
+        }
+        if (cfg.has("max_read_time") && !cfg.get("max_read_time").asText("").isBlank()) {
+          read =
+              read.withMaxReadTime(
+                  org.apache.beam.sdk.extensions.yaml.frontend.compiler.CoreBindings.parseDuration(
+                      cfg.get("max_read_time").asText()));
         }
 
         Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
@@ -107,8 +118,13 @@ public final class KafkaBindings {
       public Map<String, PCollection<Row>> apply(
           Pipeline pipeline, PlannedNode node, Map<String, PCollection<Row>> inputs) {
         JsonNode cfg = node.config();
-        String bootstrap = cfg.path("bootstrap_servers").asText();
-        String topic = cfg.path("topic").asText();
+        String bootstrap = cfg.path("bootstrap_servers").asText("");
+        String topic = cfg.path("topic").asText("");
+        if (bootstrap.isBlank() || topic.isBlank()) {
+          throw new IllegalArgumentException(
+              "WriteToKafka requires non-blank 'bootstrap_servers' and 'topic' at "
+                  + node.nodeId());
+        }
         PCollection<Row> in = inputs.values().iterator().next();
 
         PCollection<KV<String, String>> kvs =

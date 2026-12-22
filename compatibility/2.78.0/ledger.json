@@ -25,6 +25,13 @@
     {"variant": "KafkaToKafka/Spark42", "provider": "sdk:KafkaIO+Filter", "runner": "spark-4.2+testcontainers", "testId": "SparkRunnerIT.executesKafkaToKafkaYamlPipelineOnSpark42WithTestcontainersAndAwaitility", "status": "verified"},
     {"variant": "RenameContract/SparkStructuredStreaming42", "provider": "sdk:Create+Select", "runner": "spark-structured-streaming-4.2", "testId": "SparkStructuredStreamingRunnerIT.executesRenameContractOnSparkStructuredStreaming42", "status": "verified"},
     {"variant": "KafkaToKafka/SparkStructuredStreaming42", "provider": "sdk:KafkaIO+Filter", "runner": "spark-structured-streaming-4.2+testcontainers", "testId": "SparkStructuredStreamingRunnerIT.executesKafkaToKafkaYamlPipelineOnSparkStructuredStreaming42WithTestcontainers", "status": "verified"},
+    {"variant": "StatefulCombineKafka/Flink22", "provider": "sdk:KafkaIO+Combine", "runner": "flink-2.2+testcontainers", "testId": "FlinkRunnerIT.executesStatefulCombineCountKafkaPipelineOnFlink22", "status": "verified"},
+    {"variant": "StatefulCombineKafka/Flink22Cluster", "provider": "sdk:KafkaIO+Filter+Combine", "runner": "flink-2.2-cluster+testcontainers", "testId": "FlinkClusterContainerIT.submitsStatefulKafkaYamlPipelineToContainerizedFlink22Cluster", "status": "verified"},
+    {"variant": "TaskManagerFailover/Flink22Cluster", "provider": "sdk:KafkaIO", "runner": "flink-2.2-cluster+testcontainers", "testId": "FlinkClusterContainerIT.recoversAfterTaskManagerRestartAndExecutesJobOnCluster", "status": "verified"},
+    {"variant": "StatefulCombineKafka/Spark42", "provider": "sdk:KafkaIO+Combine", "runner": "spark-4.2+testcontainers", "testId": "SparkRunnerIT.executesStatefulCombineCountKafkaPipelineOnSpark42", "status": "verified"},
+    {"variant": "StatefulCombineKafka/SparkStructuredStreaming42", "provider": "sdk:KafkaIO+Combine", "runner": "spark-structured-streaming-4.2+testcontainers", "testId": "SparkStructuredStreamingRunnerIT.documentsUpstreamBeam278Spark42CombinePerKeyIncompatibilityOnStructuredStreaming", "status": "known upstream issue"},
+    {"variant": "EmptyTopicMaxReadTime/Kafka", "provider": "sdk:KafkaIO", "runner": "flink-2.2+spark-structured-streaming-4.2", "testId": "FlinkRunnerIT & SparkStructuredStreamingRunnerIT terminatesCleanlyOnEmptyKafkaTopic*", "status": "verified"},
+    {"variant": "WorkerRestart/Spark42Cluster", "provider": "spark-standalone", "runner": "spark-4.2-cluster+testcontainers", "testId": "SparkClusterContainerIT.recoversAfterSparkWorkerRestartAndReRegistersWithMaster", "status": "verified"},
     {"variant": "PyTransform/arbitrary-python", "provider": "none", "runner": "none", "testId": "PipelinePlannerTest.rejectsPythonLanguageWithoutFallback", "status": "unsupported by design"}
   ]
 }

@@ -193,6 +193,45 @@ class KafkaBindingsIT {
     assertTrue(received.stream().noneMatch(s -> s.startsWith("020=")));
   }
 
+  @Test
+  void rejectsBlankBootstrapServersOrTopicBeforePipelineSubmission() {
+    String missingBootstrap = """
+        pipeline:
+          transforms:
+            - type: ReadFromKafka
+              name: Ingest
+              config:
+                bootstrap_servers: "   "
+                topic: "t1"
+        """;
+    var e1 =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Outcome.BeamYamlException.class,
+            () -> compileYaml(missingBootstrap));
+    assertTrue(e1.getMessage().contains("BIND_005"), e1.getMessage());
+
+    String missingTopic = """
+        pipeline:
+          transforms:
+            - type: ReadFromKafka
+              name: Ingest
+              config:
+                bootstrap_servers: "localhost:9092"
+                topic: ""
+            - type: WriteToKafka
+              name: Sink
+              input: Ingest
+              config:
+                bootstrap_servers: "localhost:9092"
+                topic: ""
+        """;
+    var e2 =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Outcome.BeamYamlException.class,
+            () -> compileYaml(missingTopic));
+    assertTrue(e2.getMessage().contains("BIND_005"), e2.getMessage());
+  }
+
   private static CompiledPipeline compileYaml(String yaml) {
     Document doc = new YamlParser().parse(Source.text(yaml, "kafka-it.yaml")).orThrow().document();
     Map<String, NodeBinding> bindings = new LinkedHashMap<>(CoreBindings.standard());
