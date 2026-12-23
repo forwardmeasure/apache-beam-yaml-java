@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -569,96 +570,30 @@ public final class PipelinePlanner {
       Map<String, DraftNode> byId,
       SourceMap sourceMap,
       List<Diagnostic> diagnostics) {
-
-    Map<String, Integer> inDegree = new LinkedHashMap<>();
-    Map<String, List<String>> dependents = new LinkedHashMap<>();
+    List<String> ids = new ArrayList<>(drafts.size());
+    Map<String, Collection<String>> depsById = new LinkedHashMap<>();
     for (DraftNode d : drafts) {
-      inDegree.put(d.nodeId, 0);
-      dependents.put(d.nodeId, new ArrayList<>());
-    }
-    for (DraftNode d : drafts) {
-      Set<String> uniqueDeps = new LinkedHashSet<>();
+      ids.add(d.nodeId);
+      List<String> deps = new ArrayList<>(d.resolvedEdges.size());
       for (PlannedEdge e : d.resolvedEdges) {
-        uniqueDeps.add(e.source().transform());
+        deps.add(e.source().transform());
       }
-      for (String dep : uniqueDeps) {
-        if (byId.containsKey(dep)) {
-          inDegree.merge(d.nodeId, 1, Integer::sum);
-          dependents.get(dep).add(d.nodeId);
-        }
-      }
+      depsById.put(d.nodeId, deps);
     }
-
-    java.util.PriorityQueue<String> ready = new java.util.PriorityQueue<>();
-    for (Map.Entry<String, Integer> e : inDegree.entrySet()) {
-      if (e.getValue() == 0) {
-        ready.add(e.getKey());
-      }
-    }
-
-    List<DraftNode> ordered = new ArrayList<>(drafts.size());
-    while (!ready.isEmpty()) {
-      String id = ready.poll();
-      ordered.add(byId.get(id));
-      for (String next : dependents.get(id)) {
-        int remaining = inDegree.merge(next, -1, Integer::sum);
-        if (remaining == 0) {
-          ready.add(next);
-        }
-      }
-    }
-
-    if (ordered.size() != drafts.size()) {
-      List<String> cycle = findCyclePath(drafts, byId, inDegree);
-      String cycleStr = String.join(" -> ", cycle);
+    PlanTopology.Result result = PlanTopology.sort(ids, depsById);
+    if (result.hasCycle()) {
+      List<String> cycle = result.cyclePath();
       diagnostics.add(
           Diagnostic.error(
               "GRAPH_003",
               sourceMap.originOf(byId.get(cycle.get(0)).yamlPath),
-              "Dependency cycle detected: " + cycleStr));
+              "Dependency cycle detected: " + String.join(" -> ", cycle)));
+    }
+    List<DraftNode> ordered = new ArrayList<>(result.orderedIds().size());
+    for (String id : result.orderedIds()) {
+      ordered.add(byId.get(id));
     }
     return ordered;
-  }
-
-  private static List<String> findCyclePath(
-      List<DraftNode> drafts, Map<String, DraftNode> byId, Map<String, Integer> inDegree) {
-    Map<String, Integer> color = new LinkedHashMap<>(); // 0=unvisited, 1=visiting, 2=done
-    List<String> stack = new ArrayList<>();
-    for (DraftNode d : drafts) {
-      if (inDegree.getOrDefault(d.nodeId, 0) > 0 && color.getOrDefault(d.nodeId, 0) == 0) {
-        List<String> found = dfsCycle(d.nodeId, byId, color, stack);
-        if (!found.isEmpty()) {
-          return found;
-        }
-      }
-    }
-    return List.of(drafts.get(0).nodeId);
-  }
-
-  private static List<String> dfsCycle(
-      String id, Map<String, DraftNode> byId, Map<String, Integer> color, List<String> stack) {
-    color.put(id, 1);
-    stack.add(id);
-    DraftNode node = byId.get(id);
-    for (PlannedEdge e : node.resolvedEdges) {
-      String dep = e.source().transform();
-      int c = color.getOrDefault(dep, 0);
-      if (c == 1) {
-        int idx = stack.indexOf(dep);
-        List<String> cycle = new ArrayList<>(stack.subList(idx, stack.size()));
-        cycle.add(dep);
-        return cycle;
-      }
-      if (c == 0 && byId.containsKey(dep)) {
-        List<String> res = dfsCycle(dep, byId, color, stack);
-        if (!res.isEmpty()) {
-          return res;
-        }
-      }
-    }
-    stack.remove(stack.size() - 1);
-    color.put(id, 2);
-    return List.of();
   }
 
   private Map<String, CollectionContract> inferOutputs(
