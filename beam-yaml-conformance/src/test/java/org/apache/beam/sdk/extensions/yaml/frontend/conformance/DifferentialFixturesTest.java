@@ -29,7 +29,8 @@ import org.junit.jupiter.api.Test;
  */
 class DifferentialFixturesTest {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
 
   @Test
   void allManifestDifferentialFixturesMatchExpectedOutcome() throws IOException {
@@ -77,7 +78,8 @@ class DifferentialFixturesTest {
         assertEquals(expectedTypes, actualTypes, id + " field type mismatch");
 
         TestSuiteReport report = testKit.run(doc, PipelineOptionsFactory.create());
-        assertTrue(report.allPassed(), id + " (" + file + ") failed execution: " + report.results());
+        assertTrue(
+            report.allPassed(), id + " (" + file + ") failed execution: " + report.results());
         passed++;
       }
     }

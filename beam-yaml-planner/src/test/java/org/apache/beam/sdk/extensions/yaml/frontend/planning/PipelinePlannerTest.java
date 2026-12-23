@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 
 class PipelinePlannerTest {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
   private final PipelinePlanner planner = new PipelinePlanner();
 
   @Test
@@ -59,13 +60,20 @@ class PipelinePlannerTest {
     TransformSpec c2 = tx("Create", "C2", null, createCfg);
     ObjectNode mapCfg = JSON.createObjectNode();
     mapCfg.putObject("fields").put("id", "customer_id");
-    TransformSpec proj = tx("MapToFields", "Project", new InputSpec("Create", List.of(), Map.of()), mapCfg);
-    Document doc = new Document(new PipelineSpec("composite", null, null, List.of(c1, c2, proj), List.of(), null, null), List.of(), null, List.of());
+    TransformSpec proj =
+        tx("MapToFields", "Project", new InputSpec("Create", List.of(), Map.of()), mapCfg);
+    Document doc =
+        new Document(
+            new PipelineSpec("composite", null, null, List.of(c1, c2, proj), List.of(), null, null),
+            List.of(),
+            null,
+            List.of());
 
     Outcome<ExecutionPlan> out = planner.plan(doc);
     assertTrue(out.isFailure());
     assertEquals("GRAPH_002", out.errors().get(0).code());
-    assertTrue(out.errors().get(0).detail().contains("C1") && out.errors().get(0).detail().contains("C2"));
+    assertTrue(
+        out.errors().get(0).detail().contains("C1") && out.errors().get(0).detail().contains("C2"));
   }
 
   @Test
@@ -81,7 +89,12 @@ class PipelinePlannerTest {
     cfg.putObject("fields").put("a", "a");
     TransformSpec a = tx("MapToFields", "A", new InputSpec("B", List.of(), Map.of()), cfg);
     TransformSpec b = tx("MapToFields", "B", new InputSpec("A", List.of(), Map.of()), cfg);
-    Document doc = new Document(new PipelineSpec("composite", null, null, List.of(a, b), List.of(), null, null), List.of(), null, List.of());
+    Document doc =
+        new Document(
+            new PipelineSpec("composite", null, null, List.of(a, b), List.of(), null, null),
+            List.of(),
+            null,
+            List.of());
 
     Outcome<ExecutionPlan> out = planner.plan(doc);
     assertTrue(out.isFailure());
@@ -98,10 +111,16 @@ class PipelinePlannerTest {
 
     TransformSpec src = tx("Create", "Customers", null, createCfg);
     TransformSpec proj = tx("MapToFields", "Project", null, mapCfg);
-    Document chainDoc = new Document(new PipelineSpec("chain", null, null, List.of(src, proj), List.of(), null, null), List.of(), null, List.of());
+    Document chainDoc =
+        new Document(
+            new PipelineSpec("chain", null, null, List.of(src, proj), List.of(), null, null),
+            List.of(),
+            null,
+            List.of());
 
     ExecutionPlan chainPlan = planner.plan(chainDoc).orThrow();
-    ExecutionPlan explicitPlan = planner.plan(renameDoc("customer_id", "Customers", null)).orThrow();
+    ExecutionPlan explicitPlan =
+        planner.plan(renameDoc("customer_id", "Customers", null)).orThrow();
 
     assertEquals(
         explicitPlan.outputContract(OutputRef.main("Project")),
@@ -116,10 +135,16 @@ class PipelinePlannerTest {
     mapCfg.putObject("fields").put("id", "id");
 
     // Place Project BEFORE its inputs to verify forward reference resolution
-    TransformSpec proj = tx("MapToFields", "Project", new InputSpec(null, List.of("C1", "C2"), Map.of()), mapCfg);
+    TransformSpec proj =
+        tx("MapToFields", "Project", new InputSpec(null, List.of("C1", "C2"), Map.of()), mapCfg);
     TransformSpec c1 = tx("Create", "C1", null, createCfg);
     TransformSpec c2 = tx("Create", "C2", null, createCfg);
-    Document doc = new Document(new PipelineSpec("composite", null, null, List.of(proj, c1, c2), List.of(), null, null), List.of(), null, List.of());
+    Document doc =
+        new Document(
+            new PipelineSpec("composite", null, null, List.of(proj, c1, c2), List.of(), null, null),
+            List.of(),
+            null,
+            List.of());
 
     ExecutionPlan plan = planner.plan(doc).orThrow();
     assertEquals(4, plan.nodes().size()); // C1, C2, implicit Flatten, Project
@@ -139,11 +164,18 @@ class PipelinePlannerTest {
     mapCfg.putObject("fields").put("id", srcField).put("jurisdiction", "country");
 
     TransformSpec customers = tx("Create", "Customers", null, createCfg);
-    TransformSpec project = tx("MapToFields", "Project", new InputSpec(inputRef, List.of(), Map.of()), mapCfg);
-    return new Document(new PipelineSpec("composite", null, null, List.of(customers, project), List.of(), null, null), List.of(), null, List.of());
+    TransformSpec project =
+        tx("MapToFields", "Project", new InputSpec(inputRef, List.of(), Map.of()), mapCfg);
+    return new Document(
+        new PipelineSpec(
+            "composite", null, null, List.of(customers, project), List.of(), null, null),
+        List.of(),
+        null,
+        List.of());
   }
 
   private static TransformSpec tx(String type, String name, InputSpec input, ObjectNode config) {
-    return new TransformSpec(type, name, input, null, null, null, null, config, List.of(), List.of(), null, null, null);
+    return new TransformSpec(
+        type, name, input, null, null, null, null, config, List.of(), List.of(), null, null, null);
   }
 }

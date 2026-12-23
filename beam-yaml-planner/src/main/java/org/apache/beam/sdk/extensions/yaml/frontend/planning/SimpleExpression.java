@@ -341,7 +341,8 @@ public final class SimpleExpression {
       if (c == '"' || c == '\'') {
         return new StringLit(parseString(c));
       }
-      if ((c >= '0' && c <= '9') || (c == '-' && pos + 1 < s.length() && Character.isDigit(s.charAt(pos + 1)))) {
+      if ((c >= '0' && c <= '9')
+          || (c == '-' && pos + 1 < s.length() && Character.isDigit(s.charAt(pos + 1)))) {
         int start = pos;
         if (c == '-') {
           pos++;
@@ -369,7 +370,8 @@ public final class SimpleExpression {
         }
         return new FieldRef(ident);
       }
-      throw new IllegalArgumentException("Unsupported character '" + c + "' at position " + pos + " in: " + s);
+      throw new IllegalArgumentException(
+          "Unsupported character '" + c + "' at position " + pos + " in: " + s);
     }
 
     private String parseString(char quote) {

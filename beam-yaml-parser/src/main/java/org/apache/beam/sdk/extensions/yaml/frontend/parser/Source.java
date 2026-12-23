@@ -6,8 +6,7 @@ import java.util.Objects;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.SourceId;
 
 /** Input source passed to {@link YamlParser}. */
-public sealed interface Source
-    permits Source.TextSource, Source.BytesSource, Source.PathSource {
+public sealed interface Source permits Source.TextSource, Source.BytesSource, Source.PathSource {
 
   SourceId id();
 

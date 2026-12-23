@@ -62,15 +62,20 @@ public final class FileBindings {
         String delimiter = node.config().path("delimiter").asText(",");
         Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
 
-        PCollection<String> lines = pipeline.apply(node.beamLabel() + "/Read", TextIO.read().from(rawPath));
+        PCollection<String> lines =
+            pipeline.apply(node.beamLabel() + "/Read", TextIO.read().from(rawPath));
         PCollection<Row> rows;
         if ("csv".equals(format)) {
           rows =
-              lines.apply(node.beamLabel() + "/ParseCsv", ParDo.of(new CsvToRowDoFn(outSchema, delimiter)))
+              lines
+                  .apply(
+                      node.beamLabel() + "/ParseCsv",
+                      ParDo.of(new CsvToRowDoFn(outSchema, delimiter)))
                   .setRowSchema(outSchema);
         } else {
           rows =
-              lines.apply(
+              lines
+                  .apply(
                       node.beamLabel() + "/WrapLine",
                       MapElements.via(
                           new SimpleFunction<String, Row>() {
@@ -109,8 +114,7 @@ public final class FileBindings {
         PCollection<String> formatted =
             in.apply(
                 node.beamLabel() + "/Format",
-                MapElements.into(TypeDescriptors.strings())
-                    .via(row -> formatRow(row, format)));
+                MapElements.into(TypeDescriptors.strings()).via(row -> formatRow(row, format)));
 
         TextIO.Write write = TextIO.write().to(rawPath);
         if (!suffix.isEmpty()) {

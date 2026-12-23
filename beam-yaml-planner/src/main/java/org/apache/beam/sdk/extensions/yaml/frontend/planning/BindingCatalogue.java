@@ -20,23 +20,59 @@ public final class BindingCatalogue {
 
   public static BindingCatalogue standard() {
     Map<String, BindingDescriptor> map = new LinkedHashMap<>();
-    register(map, new BindingDescriptor("Create", "beam-yaml.core.create", "1.0.0", true, false, false, "sdk"));
-    register(map, new BindingDescriptor("MapToFields", "beam-yaml.core.map-to-fields", "1.0.0", false, false, true, "sdk"));
-    register(map, new BindingDescriptor("Flatten", "beam-yaml.core.flatten", "1.0.0", false, false, false, "sdk"));
-    register(map, new BindingDescriptor("Filter", "beam-yaml.core.filter", "1.0.0", false, false, true, "sdk"));
-    register(map, new BindingDescriptor("Partition", "beam-yaml.core.partition", "1.0.0", false, false, false, "sdk"));
-    register(map, new BindingDescriptor("Explode", "beam-yaml.core.explode", "1.0.0", false, false, false, "sdk"));
-    register(map, new BindingDescriptor("Combine", "beam-yaml.core.combine", "1.0.0", false, false, false, "sdk"));
-    register(map, new BindingDescriptor("Join", "beam-yaml.core.join", "1.0.0", false, false, false, "sdk"));
-    register(map, new BindingDescriptor("AssignTimestamps", "beam-yaml.core.assign-timestamps", "1.0.0", false, false, true, "sdk"));
-    register(map, new BindingDescriptor("WindowInto", "beam-yaml.core.window-into", "1.0.0", false, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "Create", "beam-yaml.core.create", "1.0.0", true, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "MapToFields", "beam-yaml.core.map-to-fields", "1.0.0", false, false, true, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "Flatten", "beam-yaml.core.flatten", "1.0.0", false, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "Filter", "beam-yaml.core.filter", "1.0.0", false, false, true, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "Partition", "beam-yaml.core.partition", "1.0.0", false, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "Explode", "beam-yaml.core.explode", "1.0.0", false, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "Combine", "beam-yaml.core.combine", "1.0.0", false, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor("Join", "beam-yaml.core.join", "1.0.0", false, false, false, "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "AssignTimestamps",
+            "beam-yaml.core.assign-timestamps",
+            "1.0.0",
+            false,
+            false,
+            true,
+            "sdk"));
+    register(
+        map,
+        new BindingDescriptor(
+            "WindowInto", "beam-yaml.core.window-into", "1.0.0", false, false, false, "sdk"));
     return new BindingCatalogue("beam-yaml-java-2.78.0-v1", map);
   }
 
   public BindingCatalogue with(BindingDescriptor descriptor) {
     Objects.requireNonNull(descriptor, "descriptor");
     if (byYamlType.containsKey(descriptor.yamlType())) {
-      throw new IllegalArgumentException("Duplicate binding registration for YAML type: " + descriptor.yamlType());
+      throw new IllegalArgumentException(
+          "Duplicate binding registration for YAML type: " + descriptor.yamlType());
     }
     Map<String, BindingDescriptor> copy = new LinkedHashMap<>(byYamlType);
     copy.put(descriptor.yamlType(), descriptor);

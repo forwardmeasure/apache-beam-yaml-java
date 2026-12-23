@@ -25,11 +25,12 @@ import org.junit.jupiter.api.Test;
  */
 class SchemaCompletenessTest {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON = BeamJson.mapper();
   private static final Set<String> SYNTHETIC_KEYS = Set.of("__line__", "__uuid__");
 
   @Test
-  void vendoredUpstreamSchemaMatchesProvenanceChecksum() throws IOException, NoSuchAlgorithmException {
+  void vendoredUpstreamSchemaMatchesProvenanceChecksum()
+      throws IOException, NoSuchAlgorithmException {
     Path schema = Path.of("src/main/schema/upstream/2.78.0/pipeline.schema.yaml");
     Path prov = Path.of("src/main/schema/upstream/2.78.0/provenance.properties");
     Properties props = new Properties();
@@ -45,8 +46,10 @@ class SchemaCompletenessTest {
 
   @Test
   void bindingSpecCoversEveryMemberReachableFromDialect() throws IOException {
-    JsonNode dialect = JSON.readTree(Path.of("target/generated-binding/beam-yaml-dialect.schema.json").toFile());
-    JsonNode binding = JSON.readTree(Path.of("target/generated-binding/beam-yaml-binding.openapi.json").toFile());
+    JsonNode dialect =
+        JSON.readTree(Path.of("target/generated-binding/beam-yaml-dialect.schema.json").toFile());
+    JsonNode binding =
+        JSON.readTree(Path.of("target/generated-binding/beam-yaml-binding.openapi.json").toFile());
 
     TreeSet<String> dialectMembers = new TreeSet<>();
     collectPropertyNames(dialect, dialectMembers);
@@ -73,7 +76,10 @@ class SchemaCompletenessTest {
     assertTrue(WindowingSpec.class.isRecord(), "WindowingSpec should be a Java record");
 
     // Verify no generated Java files exist under src/main/java/org/.../model except OutputRef.java
-    assertFalse(Files.exists(Path.of("src/main/java/org/apache/beam/sdk/extensions/yaml/frontend/model/Document.java")));
+    assertFalse(
+        Files.exists(
+            Path.of(
+                "src/main/java/org/apache/beam/sdk/extensions/yaml/frontend/model/Document.java")));
   }
 
   private static void collectPropertyNames(JsonNode node, Set<String> names) {
@@ -82,7 +88,8 @@ class SchemaCompletenessTest {
       while (it.hasNext()) {
         Map.Entry<String, JsonNode> entry = it.next();
         if ("properties".equals(entry.getKey()) && entry.getValue().isObject()) {
-          entry.getValue()
+          entry
+              .getValue()
               .properties()
               .forEach(
                   prop -> {

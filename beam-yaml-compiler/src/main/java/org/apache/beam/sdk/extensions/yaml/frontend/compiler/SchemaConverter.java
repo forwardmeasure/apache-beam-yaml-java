@@ -1,7 +1,6 @@
 package org.apache.beam.sdk.extensions.yaml.frontend.compiler;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,7 +58,8 @@ public final class SchemaConverter {
       JsonNode val = node.get(fc.name());
       if (val == null || val.isNull()) {
         if (!fc.nullable()) {
-          throw new IllegalArgumentException("Null value for non-nullable field \"" + fc.name() + "\"");
+          throw new IllegalArgumentException(
+              "Null value for non-nullable field \"" + fc.name() + "\"");
         }
         builder.addValue(null);
       } else {
@@ -95,7 +95,8 @@ public final class SchemaConverter {
         }
         yield val.decimalValue();
       }
-      case TIMESTAMP -> org.joda.time.Instant.ofEpochMilli(Instant.parse(val.asText()).toEpochMilli());
+      case TIMESTAMP ->
+          org.joda.time.Instant.ofEpochMilli(Instant.parse(val.asText()).toEpochMilli());
       case BYTES -> val.asText().getBytes(java.nio.charset.StandardCharsets.UTF_8);
       case ARRAY -> {
         if (!val.isArray()) {
@@ -108,7 +109,8 @@ public final class SchemaConverter {
         }
         yield list;
       }
-      case ROW -> throw new IllegalArgumentException("Nested ROW not supported in scalar conversion");
+      case ROW ->
+          throw new IllegalArgumentException("Nested ROW not supported in scalar conversion");
     };
   }
 
@@ -129,9 +131,13 @@ public final class SchemaConverter {
       case DECIMAL -> FieldContract.of(name, FieldType.DECIMAL, nullable);
       case DATETIME -> FieldContract.of(name, FieldType.TIMESTAMP, nullable);
       case BYTES -> FieldContract.of(name, FieldType.BYTES, nullable);
-      case ARRAY -> FieldContract.array(
-          name, fromBeamField(name + "[]", ft.getCollectionElementType(), false).type(), nullable);
-      default -> throw new IllegalArgumentException("Unsupported Beam schema type: " + ft.getTypeName());
+      case ARRAY ->
+          FieldContract.array(
+              name,
+              fromBeamField(name + "[]", ft.getCollectionElementType(), false).type(),
+              nullable);
+      default ->
+          throw new IllegalArgumentException("Unsupported Beam schema type: " + ft.getTypeName());
     };
   }
 }

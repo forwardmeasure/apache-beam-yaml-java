@@ -95,10 +95,7 @@ public final class Outcome<T> {
     private final List<Diagnostic> diagnostics;
 
     public BeamYamlException(List<Diagnostic> diagnostics) {
-      super(
-          diagnostics.stream()
-              .map(Diagnostic::format)
-              .collect(Collectors.joining("\n\n")));
+      super(diagnostics.stream().map(Diagnostic::format).collect(Collectors.joining("\n\n")));
       this.diagnostics = List.copyOf(diagnostics);
     }
 

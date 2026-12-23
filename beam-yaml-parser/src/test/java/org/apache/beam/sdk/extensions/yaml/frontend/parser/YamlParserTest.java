@@ -20,10 +20,14 @@ class YamlParserTest {
     ParsedDocument first = parser.parse(Source.path(example)).orThrow();
 
     assertEquals(2, first.document().pipeline().transforms().size());
-    JsonNode firstRow = first.document().pipeline().transforms().get(0).config().get("elements").get(0);
+    JsonNode firstRow =
+        first.document().pipeline().transforms().get(0).config().get("elements").get(0);
     assertTrue(firstRow.get("customer_id").isTextual(), "Quoted \"001\" must remain a string");
     assertEquals("001", firstRow.get("customer_id").asText());
-    assertTrue(first.sourceMap().isQuotedScalar("$.pipeline.transforms[0].config.elements[0].customer_id"));
+    assertTrue(
+        first
+            .sourceMap()
+            .isQuotedScalar("$.pipeline.transforms[0].config.elements[0].customer_id"));
     assertTrue(first.sourceMap().spanOf("$.pipeline.transforms[0].name").isPresent());
 
     String emitted = emitter.emit(first.document()).orThrow();
@@ -33,7 +37,8 @@ class YamlParserTest {
 
   @Test
   void rejectsDuplicateKeys() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -46,7 +51,8 @@ class YamlParserTest {
 
   @Test
   void rejectsCustomUnsafeTags() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: !!javax.script.ScriptEngineManager {}
@@ -58,7 +64,8 @@ class YamlParserTest {
 
   @Test
   void rejectsAnchorsAliasesAndMergeKeys() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - &base
@@ -75,14 +82,22 @@ class YamlParserTest {
   @Test
   void rejectsExcessiveNestingAndByteBudgets() {
     YamlParser tiny = new YamlParser(new InputPolicy(32, 4, 20, false, false, false, false, true));
-    Outcome<ParsedDocument> tooBig = tiny.parse(Source.text("pipeline:\n  transforms:\n    - type: Create\n      name: VeryLongNameExceedingLimit", "big.yaml"));
+    Outcome<ParsedDocument> tooBig =
+        tiny.parse(
+            Source.text(
+                "pipeline:\n"
+                    + "  transforms:\n"
+                    + "    - type: Create\n"
+                    + "      name: VeryLongNameExceedingLimit",
+                "big.yaml"));
     assertTrue(tooBig.isFailure());
     assertEquals("POLICY_001", tooBig.errors().get(0).code());
   }
 
   @Test
   void treatsYaml11AmbiguousScalarsAsStringsUnderYaml12WithWarnings() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -93,7 +108,17 @@ class YamlParserTest {
         """;
     Outcome<ParsedDocument> outcome = parser.parse(Source.text(yaml, "yaml12.yaml"));
     assertTrue(outcome.isSuccess(), () -> outcome.diagnostics().toString());
-    JsonNode row = outcome.value().orElseThrow().document().pipeline().transforms().get(0).config().get("elements").get(0);
+    JsonNode row =
+        outcome
+            .value()
+            .orElseThrow()
+            .document()
+            .pipeline()
+            .transforms()
+            .get(0)
+            .config()
+            .get("elements")
+            .get(0);
     assertTrue(row.get("flag").isTextual());
     assertEquals("yes", row.get("flag").asText());
     assertEquals(10L, row.get("code").longValue());
@@ -103,7 +128,8 @@ class YamlParserTest {
 
   @Test
   void distinguishesExplicitNullFromAbsentField() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: Create

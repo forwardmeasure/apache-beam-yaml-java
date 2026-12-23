@@ -93,9 +93,16 @@ public final class PipelineCompiler {
             Diagnostic.error(
                 "BIND_002",
                 node.origin(),
-                "Binding mismatch for \"" + node.nodeId() + "\": plan expects "
-                    + node.bindingId() + "@" + node.bindingVersion() + " but compiler has "
-                    + binding.descriptor().bindingId() + "@" + binding.descriptor().version()));
+                "Binding mismatch for \""
+                    + node.nodeId()
+                    + "\": plan expects "
+                    + node.bindingId()
+                    + "@"
+                    + node.bindingVersion()
+                    + " but compiler has "
+                    + binding.descriptor().bindingId()
+                    + "@"
+                    + binding.descriptor().version()));
         return Outcome.failure(diagnostics);
       }
 
@@ -110,8 +117,11 @@ public final class PipelineCompiler {
                 Diagnostic.error(
                     "BIND_003",
                     node.origin(),
-                    "Missing compiled input collection \"" + edge.source().format()
-                        + "\" for node \"" + node.nodeId() + "\""));
+                    "Missing compiled input collection \""
+                        + edge.source().format()
+                        + "\" for node \""
+                        + node.nodeId()
+                        + "\""));
             return Outcome.failure(diagnostics);
           }
           nodeInputs.put(edge.inputPort(), pc);
@@ -126,7 +136,11 @@ public final class PipelineCompiler {
             Diagnostic.error(
                 "BIND_005",
                 node.origin(),
-                "Failed to compile transform \"" + node.nodeId() + "\" (" + node.type() + "): "
+                "Failed to compile transform \""
+                    + node.nodeId()
+                    + "\" ("
+                    + node.type()
+                    + "): "
                     + ex.getMessage()));
         return Outcome.failure(diagnostics);
       }
@@ -140,8 +154,11 @@ public final class PipelineCompiler {
               Diagnostic.error(
                   "BIND_006",
                   node.origin(),
-                  "Binding \"" + binding.descriptor().bindingId()
-                      + "\" did not produce expected output port \"" + port + "\""));
+                  "Binding \""
+                      + binding.descriptor().bindingId()
+                      + "\" did not produce expected output port \""
+                      + port
+                      + "\""));
           return Outcome.failure(diagnostics);
         }
         Schema expectedSchema = SchemaConverter.toBeamSchema(expectedEntry.getValue().schema());
@@ -151,8 +168,10 @@ public final class PipelineCompiler {
                   "BIND_007",
                   node.origin(),
                   "Compiled schema mismatch on \"" + node.nodeId() + "." + port + "\"",
-                  "Expected fields " + expectedSchema.getFieldNames()
-                      + " but SDK produced " + actual.getSchema().getFieldNames()));
+                  "Expected fields "
+                      + expectedSchema.getFieldNames()
+                      + " but SDK produced "
+                      + actual.getSchema().getFieldNames()));
           return Outcome.failure(diagnostics);
         }
         OutputRef ref =

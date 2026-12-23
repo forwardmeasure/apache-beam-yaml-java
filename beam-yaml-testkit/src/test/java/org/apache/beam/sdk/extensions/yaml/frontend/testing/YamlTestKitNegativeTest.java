@@ -23,7 +23,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void mockOutputsReplacesProducerAndPrunesUnreachableBrokenBranch() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -61,7 +62,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void expectedInputsAssertsRecordsReachingConsumer() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -103,7 +105,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsEmptyTestSuite() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -120,7 +123,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsDuplicateTestCaseNames() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -148,7 +152,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsUnknownMockOutputsAndMockInputs() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -185,7 +190,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsOverlappingMockOutputsAndMockInputs() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -222,7 +228,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsTestElementWithWrongScalarType() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -245,7 +252,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsTestWithNoAssertions() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -264,7 +272,8 @@ class YamlTestKitNegativeTest {
 
   @Test
   void rejectsUnsupportedErrorHandlingOnCreateAndUnboundedGlobalCombine() {
-    String errOnCreate = """
+    String errOnCreate =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -275,14 +284,16 @@ class YamlTestKitNegativeTest {
                 error_handling:
                   output: bad
         """;
-    Outcome<ExecutionPlan> out = yaml.plan(yaml.parse(Source.text(errOnCreate, "err-create.yaml")).orThrow());
+    Outcome<ExecutionPlan> out =
+        yaml.plan(yaml.parse(Source.text(errOnCreate, "err-create.yaml")).orThrow());
     assertTrue(out.isFailure());
     assertEquals("FEATURE_003", out.errors().get(0).code());
   }
 
   @Test
   void rejectsTestCaseWithUnknownExpectedOutput() {
-    String docText = """
+    String docText =
+        """
         pipeline:
           transforms:
             - type: Create

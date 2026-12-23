@@ -32,7 +32,8 @@ class RenameContractTest {
 
   @Test
   void mutation1_missingFieldRejectedDuringPlanning() {
-    String mutated = """
+    String mutated =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -58,7 +59,8 @@ class RenameContractTest {
 
   @Test
   void mutation2_unknownInputRejectedWithSpanAndScope() {
-    String mutated = """
+    String mutated =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -83,7 +85,8 @@ class RenameContractTest {
 
   @Test
   void mutation3_ambiguousTypeReferenceRejected() {
-    String mutated = """
+    String mutated =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -113,7 +116,8 @@ class RenameContractTest {
 
   @Test
   void mutation4_pythonLanguageRejectedBeforeSubmission() {
-    String mutated = """
+    String mutated =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -137,7 +141,8 @@ class RenameContractTest {
 
   @Test
   void mutation5_missingDuplicateInExpectedOutputFailsTest() {
-    String mutated = """
+    String mutated =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -171,7 +176,8 @@ class RenameContractTest {
 
   @Test
   void mockInputsFragmentTestRunsOnlyTargetTransform() {
-    String yamlDoc = """
+    String yamlDoc =
+        """
         pipeline:
           transforms:
             - type: Create

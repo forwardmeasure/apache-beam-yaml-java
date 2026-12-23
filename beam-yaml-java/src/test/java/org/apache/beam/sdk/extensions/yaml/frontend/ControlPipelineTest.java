@@ -23,16 +23,10 @@ import org.junit.jupiter.api.Test;
 class ControlPipelineTest {
 
   private static final Schema INPUT_SCHEMA =
-      Schema.builder()
-          .addStringField("customer_id")
-          .addStringField("country")
-          .build();
+      Schema.builder().addStringField("customer_id").addStringField("country").build();
 
   private static final Schema EXPECTED_OUTPUT_SCHEMA =
-      Schema.builder()
-          .addStringField("id")
-          .addStringField("jurisdiction")
-          .build();
+      Schema.builder().addStringField("id").addStringField("jurisdiction").build();
 
   @Test
   void projectsAndRenamesPreservingStringsFieldOrderAndDuplicates() {
@@ -123,8 +117,7 @@ class ControlPipelineTest {
       assertEquals(List.of("id", "raw_id"), projected.getSchema().getFieldNames());
       PAssert.that(projected)
           .containsInAnyOrder(
-              Row.withSchema(
-                      Schema.builder().addStringField("id").addStringField("raw_id").build())
+              Row.withSchema(Schema.builder().addStringField("id").addStringField("raw_id").build())
                   .addValues("001", "001")
                   .build());
       assertEquals(PipelineResult.State.DONE, pipeline.run().waitUntilFinish());

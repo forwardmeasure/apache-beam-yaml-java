@@ -1,7 +1,6 @@
 package org.apache.beam.sdk.extensions.yaml.frontend.io.files;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -15,8 +14,8 @@ import org.apache.beam.sdk.extensions.yaml.frontend.compiler.NodeBinding;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.PipelineCompiler;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.Document;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Outcome;
-import org.apache.beam.sdk.extensions.yaml.frontend.parser.YamlParser;
 import org.apache.beam.sdk.extensions.yaml.frontend.parser.Source;
+import org.apache.beam.sdk.extensions.yaml.frontend.parser.YamlParser;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingCatalogue;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.ExecutionPlan;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PipelinePlanner;
@@ -34,7 +33,8 @@ class FileBindingsTest {
     Files.writeString(input, "001,GB\n002,CA\n002,CA\n003,US\n");
     Path outputPrefix = tempDir.resolve("out/result");
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromText
@@ -65,10 +65,12 @@ class FileBindingsTest {
                 format: csv
                 file_name_suffix: .csv
                 num_shards: 1
-        """.formatted(input, outputPrefix);
+        """
+            .formatted(input, outputPrefix);
 
     Document doc = new YamlParser().parse(Source.text(yaml, "files.yaml")).orThrow().document();
-    java.util.Map<String, NodeBinding> bindings = new java.util.LinkedHashMap<>(CoreBindings.standard());
+    java.util.Map<String, NodeBinding> bindings =
+        new java.util.LinkedHashMap<>(CoreBindings.standard());
     bindings.putAll(FileBindings.all(tempDir));
     BindingCatalogue cat = BindingCatalogue.standard();
     for (NodeBinding nb : FileBindings.all(tempDir).values()) {
@@ -87,14 +89,16 @@ class FileBindingsTest {
 
     // Verify traversal outside allowlist is rejected
     Path escaped = tempDir.resolve("../evil.csv");
-    String badYaml = """
+    String badYaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromText
               name: BadRead
               config:
                 path: "%s"
-        """.formatted(escaped);
+        """
+            .formatted(escaped);
     Document badDoc = new YamlParser().parse(Source.text(badYaml, "bad.yaml")).orThrow().document();
     ExecutionPlan badPlan = new PipelinePlanner(cat).plan(badDoc).orThrow();
     Outcome<CompiledPipeline> badCompiled =

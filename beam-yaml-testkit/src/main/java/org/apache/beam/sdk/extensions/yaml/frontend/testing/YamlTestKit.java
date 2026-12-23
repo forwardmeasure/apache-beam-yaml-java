@@ -81,7 +81,8 @@ public final class YamlTestKit {
               "TEST_001",
               Origin.unknown(SourceId.programmatic("test-suite"), "$.tests"),
               "Test suite contains zero test cases");
-      return new TestSuiteReport(List.of(new TestSuiteReport.TestCaseResult("<suite>", false, List.of(d))));
+      return new TestSuiteReport(
+          List.of(new TestSuiteReport.TestCaseResult("<suite>", false, List.of(d))));
     }
 
     Set<String> seenNames = new LinkedHashSet<>();
@@ -115,11 +116,16 @@ public final class YamlTestKit {
       OutputRef ref = OutputRef.parse(spec.name());
       CollectionContract contract = plan.outputContract(ref).orElse(null);
       if (contract == null) {
-        diagnostics.add(testError(name, "TEST_003", "mock_outputs references unknown output \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_003",
+                "mock_outputs references unknown output \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       Schema schema = SchemaConverter.toBeamSchema(contract.schema());
-      List<Row> rows = convertElements(spec.elements(), contract.schema(), schema, name, diagnostics);
+      List<Row> rows =
+          convertElements(spec.elements(), contract.schema(), schema, name, diagnostics);
       if (rows == null) {
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
@@ -132,16 +138,26 @@ public final class YamlTestKit {
     for (TestElementsSpec spec : tc.mockInputs()) {
       PlannedNode target = plan.node(spec.name()).orElse(null);
       if (target == null || target.inputs().isEmpty()) {
-        diagnostics.add(testError(name, "TEST_004", "mock_inputs references unknown or sourceless node \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_004",
+                "mock_inputs references unknown or sourceless node \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
-      CollectionContract inContract = plan.outputContract(target.inputs().get(0).source()).orElse(null);
+      CollectionContract inContract =
+          plan.outputContract(target.inputs().get(0).source()).orElse(null);
       if (inContract == null) {
-        diagnostics.add(testError(name, "TEST_004", "Cannot determine input schema for mocked node \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_004",
+                "Cannot determine input schema for mocked node \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       Schema schema = SchemaConverter.toBeamSchema(inContract.schema());
-      List<Row> rows = convertElements(spec.elements(), inContract.schema(), schema, name, diagnostics);
+      List<Row> rows =
+          convertElements(spec.elements(), inContract.schema(), schema, name, diagnostics);
       if (rows == null) {
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
@@ -155,7 +171,11 @@ public final class YamlTestKit {
     for (TestElementsSpec spec : tc.expectedOutputs()) {
       OutputRef ref = OutputRef.parse(spec.name());
       if (plan.node(ref.transform()).isEmpty()) {
-        diagnostics.add(testError(name, "TEST_005", "expected_outputs references unknown output \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_005",
+                "expected_outputs references unknown output \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       targetNodes.add(ref.transform());
@@ -163,13 +183,19 @@ public final class YamlTestKit {
     for (TestElementsSpec spec : tc.expectedInputs()) {
       PlannedNode consumer = plan.node(spec.name()).orElse(null);
       if (consumer == null || consumer.inputs().size() != 1) {
-        diagnostics.add(testError(name, "TEST_006", "expected_inputs requires a single-input transform \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_006",
+                "expected_inputs requires a single-input transform \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       targetNodes.add(consumer.inputs().get(0).source().transform());
     }
     if (targetNodes.isEmpty()) {
-      diagnostics.add(testError(name, "TEST_011", "Test case declares neither expected_outputs nor expected_inputs"));
+      diagnostics.add(
+          testError(
+              name, "TEST_011", "Test case declares neither expected_outputs nor expected_inputs"));
       return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
     }
 
@@ -177,13 +203,19 @@ public final class YamlTestKit {
     for (TestElementsSpec mo : tc.mockOutputs()) {
       OutputRef ref = OutputRef.parse(mo.name());
       if (mockInputs.containsKey(ref.transform())) {
-        diagnostics.add(testError(name, "TEST_012", "Overlapping mock_outputs and mock_inputs on \"" + ref.transform() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_012",
+                "Overlapping mock_outputs and mock_inputs on \"" + ref.transform() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
     }
 
-    // Trace backwards from assertion targets to mock boundaries so unreachable branches never execute
-    Set<String> requiredNodes = computeRequiredNodes(plan, targetNodes, mockOutputs.keySet(), mockInputs.keySet());
+    // Trace backwards from assertion targets to mock boundaries so unreachable branches never
+    // execute
+    Set<String> requiredNodes =
+        computeRequiredNodes(plan, targetNodes, mockOutputs.keySet(), mockInputs.keySet());
 
     Outcome<CompiledPipeline> compiledOutcome =
         compileOntoPipeline(plan, pipeline, mockOutputs, mockInputs, requiredNodes);
@@ -198,7 +230,11 @@ public final class YamlTestKit {
       CollectionContract contract = plan.outputContract(ref).orElse(null);
       Outcome<PCollection<Row>> pcOutcome = compiled.rows(ref);
       if (contract == null || pcOutcome.isFailure()) {
-        diagnostics.add(testError(name, "TEST_005", "expected_outputs references unknown output \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_005",
+                "expected_outputs references unknown output \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       PCollection<Row> actual = pcOutcome.value().orElseThrow();
@@ -206,7 +242,8 @@ public final class YamlTestKit {
       if (!verifySchema(actual.getSchema(), expectedSchema, name, spec.name(), diagnostics)) {
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
-      List<Row> expectedRows = convertElements(spec.elements(), contract.schema(), expectedSchema, name, diagnostics);
+      List<Row> expectedRows =
+          convertElements(spec.elements(), contract.schema(), expectedSchema, name, diagnostics);
       if (expectedRows == null) {
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
@@ -217,14 +254,22 @@ public final class YamlTestKit {
     for (TestElementsSpec spec : tc.expectedInputs()) {
       PlannedNode consumer = plan.node(spec.name()).orElse(null);
       if (consumer == null || consumer.inputs().size() != 1) {
-        diagnostics.add(testError(name, "TEST_006", "expected_inputs requires a single-input transform \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_006",
+                "expected_inputs requires a single-input transform \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       OutputRef producerRef = consumer.inputs().get(0).source();
       CollectionContract contract = plan.outputContract(producerRef).orElse(null);
       Outcome<PCollection<Row>> pcOutcome = compiled.rows(producerRef);
       if (contract == null || pcOutcome.isFailure()) {
-        diagnostics.add(testError(name, "TEST_006", "Missing upstream collection for expected_inputs \"" + spec.name() + "\""));
+        diagnostics.add(
+            testError(
+                name,
+                "TEST_006",
+                "Missing upstream collection for expected_inputs \"" + spec.name() + "\""));
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
       PCollection<Row> actual = pcOutcome.value().orElseThrow();
@@ -232,7 +277,8 @@ public final class YamlTestKit {
       if (!verifySchema(actual.getSchema(), expectedSchema, name, spec.name(), diagnostics)) {
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
-      List<Row> expectedRows = convertElements(spec.elements(), contract.schema(), expectedSchema, name, diagnostics);
+      List<Row> expectedRows =
+          convertElements(spec.elements(), contract.schema(), expectedSchema, name, diagnostics);
       if (expectedRows == null) {
         return new TestSuiteReport.TestCaseResult(name, false, diagnostics);
       }
@@ -349,21 +395,31 @@ public final class YamlTestKit {
       out.forEach(
           (port, pc) ->
               produced.put(
-                  "main".equals(port) ? OutputRef.main(node.nodeId()) : OutputRef.of(node.nodeId(), port),
+                  "main".equals(port)
+                      ? OutputRef.main(node.nodeId())
+                      : OutputRef.of(node.nodeId(), port),
                   pc));
     }
     return Outcome.success(new CompiledPipeline(plan, pipeline, produced));
   }
 
   private static boolean verifySchema(
-      Schema actual, Schema expected, String testName, String target, List<Diagnostic> diagnostics) {
+      Schema actual,
+      Schema expected,
+      String testName,
+      String target,
+      List<Diagnostic> diagnostics) {
     if (!actual.getFieldNames().equals(expected.getFieldNames())) {
       diagnostics.add(
           testError(
               testName,
               "TEST_009",
-              "Schema field mismatch on \"" + target + "\": expected "
-                  + expected.getFieldNames() + " but got " + actual.getFieldNames()));
+              "Schema field mismatch on \""
+                  + target
+                  + "\": expected "
+                  + expected.getFieldNames()
+                  + " but got "
+                  + actual.getFieldNames()));
       return false;
     }
     for (int i = 0; i < expected.getFieldCount(); i++) {
@@ -374,9 +430,14 @@ public final class YamlTestKit {
             testError(
                 testName,
                 "TEST_009",
-                "Field type mismatch for \"" + ef.getName() + "\" on \"" + target
-                    + "\": expected " + ef.getType().getTypeName()
-                    + " but got " + af.getType().getTypeName()));
+                "Field type mismatch for \""
+                    + ef.getName()
+                    + "\" on \""
+                    + target
+                    + "\": expected "
+                    + ef.getType().getTypeName()
+                    + " but got "
+                    + af.getType().getTypeName()));
         return false;
       }
     }
@@ -395,7 +456,10 @@ public final class YamlTestKit {
         rows.add(SchemaConverter.jsonToRow(elements.get(i), contract, schema));
       } catch (RuntimeException ex) {
         diagnostics.add(
-            testError(testName, "TEST_010", "Invalid test element at index " + i + ": " + ex.getMessage()));
+            testError(
+                testName,
+                "TEST_010",
+                "Invalid test element at index " + i + ": " + ex.getMessage()));
         return null;
       }
     }

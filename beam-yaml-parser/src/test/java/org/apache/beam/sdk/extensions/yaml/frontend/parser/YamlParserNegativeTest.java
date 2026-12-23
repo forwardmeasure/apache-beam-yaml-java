@@ -44,7 +44,8 @@ class YamlParserNegativeTest {
 
   @Test
   void rejectsExcessiveNestingDepth() {
-    YamlParser shallow = new YamlParser(new InputPolicy(65_536, 5, 10_000, false, false, false, false, true));
+    YamlParser shallow =
+        new YamlParser(new InputPolicy(65_536, 5, 10_000, false, false, false, false, true));
     String yaml = "pipeline:\n  options:\n    a: {b: {c: {d: {e: {f: 1}}}}}\n";
     Outcome<ParsedDocument> out = shallow.parse(Source.text(yaml, "deep.yaml"));
     assertTrue(out.isFailure());
@@ -53,20 +54,25 @@ class YamlParserNegativeTest {
 
   @Test
   void rejectsExceedingNodeCountBudget() {
-    YamlParser smallNodes = new YamlParser(new InputPolicy(65_536, 64, 10, false, false, false, false, true));
-    StringBuilder sb = new StringBuilder("pipeline:\n  transforms:\n    - type: Create\n      config:\n        elements:\n");
+    YamlParser smallNodes =
+        new YamlParser(new InputPolicy(65_536, 64, 10, false, false, false, false, true));
+    StringBuilder sb =
+        new StringBuilder(
+            "pipeline:\n  transforms:\n    - type: Create\n      config:\n        elements:\n");
     for (int i = 0; i < 15; i++) {
       sb.append("          - {k: \"").append(i).append("\"}\n");
     }
     Outcome<ParsedDocument> out =
-        smallNodes.parse(Source.bytes(sb.toString().getBytes(StandardCharsets.UTF_8), "many-nodes.yaml"));
+        smallNodes.parse(
+            Source.bytes(sb.toString().getBytes(StandardCharsets.UTF_8), "many-nodes.yaml"));
     assertTrue(out.isFailure());
     assertTrue(out.errors().stream().anyMatch(d -> d.code().equals("POLICY_002")));
   }
 
   @Test
   void rejectsMergeKeys() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -80,7 +86,8 @@ class YamlParserNegativeTest {
 
   @Test
   void rejectsMultipleDocumentsInStream() {
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -97,6 +104,8 @@ class YamlParserNegativeTest {
         """;
     Outcome<ParsedDocument> out = strict.parse(Source.text(yaml, "multi.yaml"));
     assertTrue(out.isFailure());
-    assertTrue(out.errors().stream().anyMatch(d -> d.code().equals("YAML_006") || d.code().equals("YAML_004")));
+    assertTrue(
+        out.errors().stream()
+            .anyMatch(d -> d.code().equals("YAML_006") || d.code().equals("YAML_004")));
   }
 }

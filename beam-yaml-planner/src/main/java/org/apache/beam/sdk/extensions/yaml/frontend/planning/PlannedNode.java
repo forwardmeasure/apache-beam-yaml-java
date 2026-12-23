@@ -36,7 +36,10 @@ public record PlannedNode(
     Objects.requireNonNull(windowing, "windowing");
     Objects.requireNonNull(origin, "origin");
     inputs = inputs == null ? List.of() : List.copyOf(inputs);
-    outputs = outputs == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(outputs));
+    outputs =
+        outputs == null
+            ? Map.of()
+            : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(outputs));
   }
 
   public OutputRef mainOutputRef() {

@@ -11,8 +11,8 @@ import org.apache.beam.sdk.values.Row;
  * Functional interface implemented by built-in and optional connector bindings (files, Kafka,
  * custom host transforms).
  *
- * <p>No classpath scanning or custom {@code ClassLoader} isolation is used; bindings are
- * registered explicitly through {@code BeamYaml.builder()}.
+ * <p>No classpath scanning or custom {@code ClassLoader} isolation is used; bindings are registered
+ * explicitly through {@code BeamYaml.builder()}.
  */
 public interface NodeBinding {
 

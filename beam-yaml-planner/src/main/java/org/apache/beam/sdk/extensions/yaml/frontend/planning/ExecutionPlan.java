@@ -23,7 +23,8 @@ public final class ExecutionPlan implements java.io.Serializable {
       String digest,
       List<PlannedNode> nodesInTopologicalOrder,
       Map<OutputRef, CollectionContract> outputs) {
-    this.compatibilityProfile = Objects.requireNonNull(compatibilityProfile, "compatibilityProfile");
+    this.compatibilityProfile =
+        Objects.requireNonNull(compatibilityProfile, "compatibilityProfile");
     this.digest = Objects.requireNonNull(digest, "digest");
     this.nodesInTopologicalOrder = List.copyOf(nodesInTopologicalOrder);
     Map<String, PlannedNode> byId = new LinkedHashMap<>();

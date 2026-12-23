@@ -20,7 +20,6 @@ import org.snakeyaml.engine.v2.api.Dump;
 import org.snakeyaml.engine.v2.api.DumpSettings;
 import org.snakeyaml.engine.v2.common.FlowStyle;
 import org.snakeyaml.engine.v2.common.ScalarStyle;
-import org.snakeyaml.engine.v2.nodes.Node;
 import org.snakeyaml.engine.v2.nodes.Tag;
 import org.snakeyaml.engine.v2.representer.StandardRepresenter;
 
@@ -42,18 +41,22 @@ public final class YamlEmitter {
     StandardRepresenter representer =
         new StandardRepresenter(settings) {
           {
-            this.representers.put(String.class, data -> {
-              String text = (String) data;
-              boolean looksNumericOrBool =
-                  text.isEmpty()
-                      || text.matches("^[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$")
-                      || text.equalsIgnoreCase("true")
-                      || text.equalsIgnoreCase("false")
-                      || text.equalsIgnoreCase("null")
-                      || text.equals("~");
-              return representScalar(
-                  Tag.STR, text, looksNumericOrBool ? ScalarStyle.DOUBLE_QUOTED : ScalarStyle.PLAIN);
-            });
+            this.representers.put(
+                String.class,
+                data -> {
+                  String text = (String) data;
+                  boolean looksNumericOrBool =
+                      text.isEmpty()
+                          || text.matches("^[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$")
+                          || text.equalsIgnoreCase("true")
+                          || text.equalsIgnoreCase("false")
+                          || text.equalsIgnoreCase("null")
+                          || text.equals("~");
+                  return representScalar(
+                      Tag.STR,
+                      text,
+                      looksNumericOrBool ? ScalarStyle.DOUBLE_QUOTED : ScalarStyle.PLAIN);
+                });
           }
         };
     this.dump = new Dump(settings, representer);

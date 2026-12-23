@@ -1,19 +1,16 @@
 package org.apache.beam.sdk.extensions.yaml.frontend.planning;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.Map;
-import org.apache.beam.sdk.extensions.yaml.frontend.model.OutputRef;
 
 /** Renders an {@link ExecutionPlan} as human-readable text or structured JSON. */
 public final class PlanExplainer {
 
   private static final ObjectMapper JSON =
-      new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.prettyMapper();
 
   private PlanExplainer() {}
 
@@ -23,9 +20,15 @@ public final class PlanExplainer {
     sb.append("Profile: ").append(plan.compatibilityProfile()).append('\n');
     sb.append("Nodes (").append(plan.nodes().size()).append("):\n");
     for (PlannedNode node : plan.nodes()) {
-      sb.append("  - ").append(node.nodeId())
-          .append(" [").append(node.type())
-          .append(" -> ").append(node.bindingId()).append('@').append(node.bindingVersion()).append("]\n");
+      sb.append("  - ")
+          .append(node.nodeId())
+          .append(" [")
+          .append(node.type())
+          .append(" -> ")
+          .append(node.bindingId())
+          .append('@')
+          .append(node.bindingVersion())
+          .append("]\n");
       if (!node.inputs().isEmpty()) {
         sb.append("      inputs: ");
         sb.append(
@@ -36,10 +39,14 @@ public final class PlanExplainer {
         sb.append('\n');
       }
       for (Map.Entry<String, CollectionContract> out : node.outputs().entrySet()) {
-        sb.append("      output[").append(out.getKey()).append("]: ")
+        sb.append("      output[")
+            .append(out.getKey())
+            .append("]: ")
             .append(out.getValue().boundedness())
-            .append(" window=").append(out.getValue().window().type())
-            .append(" schema=").append(formatSchema(out.getValue().schema()))
+            .append(" window=")
+            .append(out.getValue().window().type())
+            .append(" schema=")
+            .append(formatSchema(out.getValue().schema()))
             .append('\n');
       }
     }

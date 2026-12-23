@@ -64,11 +64,11 @@ import org.snakeyaml.engine.v2.scanner.StreamReader;
  */
 public final class YamlParser {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
   private static final JsonNodeFactory NF = JsonNodeFactory.instance;
 
-  private static final Set<String> YAML_11_BOOL_WORDS =
-      Set.of("y", "n", "yes", "no", "on", "off");
+  private static final Set<String> YAML_11_BOOL_WORDS = Set.of("y", "n", "yes", "no", "on", "off");
   private static final Pattern LEADING_ZERO_INT = Pattern.compile("^[+-]?0[0-9]+$");
   private static final Pattern ISO_DATE_LIKE =
       Pattern.compile("^\\d{4}-\\d{2}-\\d{2}([Tt ]\\d{2}:\\d{2}:\\d{2}.*)?$");
@@ -76,7 +76,8 @@ public final class YamlParser {
   private static final Pattern OCT_INT = Pattern.compile("^0o[0-7]+$");
   private static final Pattern DEC_INT = Pattern.compile("^[+-]?[0-9]+$");
   private static final Pattern FLOAT_PATTERN =
-      Pattern.compile("^[+-]?([0-9]+\\.[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?$|^[+-]?[0-9]+[eE][+-]?[0-9]+$");
+      Pattern.compile(
+          "^[+-]?([0-9]+\\.[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?$|^[+-]?[0-9]+[eE][+-]?[0-9]+$");
 
   private static final Set<String> STANDARD_SCALAR_TAGS =
       Set.of(
@@ -89,7 +90,14 @@ public final class YamlParser {
   private static final Set<String> KNOWN_ROOT_KEYS =
       Set.of("pipeline", "providers", "options", "tests");
   private static final Set<String> KNOWN_PIPELINE_KEYS =
-      Set.of("type", "windowing", "resource_hints", "transforms", "extra_transforms", "source", "sink");
+      Set.of(
+          "type",
+          "windowing",
+          "resource_hints",
+          "transforms",
+          "extra_transforms",
+          "source",
+          "sink");
   private static final Set<String> KNOWN_TRANSFORM_KEYS =
       Set.of(
           "type",
@@ -136,7 +144,11 @@ public final class YamlParser {
           Diagnostic.error(
               "POLICY_001",
               Origin.unknown(sourceId, "$"),
-              "YAML document exceeds maxBytes budget (" + bytes.length + " > " + policy.maxBytes() + ")"));
+              "YAML document exceeds maxBytes budget ("
+                  + bytes.length
+                  + " > "
+                  + policy.maxBytes()
+                  + ")"));
     }
 
     String text;
@@ -151,7 +163,9 @@ public final class YamlParser {
     } catch (CharacterCodingException e) {
       return Outcome.failure(
           Diagnostic.error(
-              "YAML_002", Origin.unknown(sourceId, "$"), "Input is not valid UTF-8: " + e.getMessage()));
+              "YAML_002",
+              Origin.unknown(sourceId, "$"),
+              "Input is not valid UTF-8: " + e.getMessage()));
     }
 
     LoadSettings settings =
@@ -185,8 +199,7 @@ public final class YamlParser {
           lower.contains("multiple documents")
               ? "YAML_006"
               : (lower.contains("alias") || lower.contains("anchor")) ? "POLICY_004" : "YAML_004";
-      return Outcome.failure(
-          Diagnostic.error(code, Origin.unknown(sourceId, "$"), msg));
+      return Outcome.failure(Diagnostic.error(code, Origin.unknown(sourceId, "$"), msg));
     }
 
     ParseContext ctx =
@@ -246,7 +259,9 @@ public final class YamlParser {
         ctx.error(
             "YAML_010",
             "$." + key,
-            "Unknown top-level property \"" + key + "\" (allowed: pipeline, providers, options, tests)");
+            "Unknown top-level property \""
+                + key
+                + "\" (allowed: pipeline, providers, options, tests)");
       }
     }
 
@@ -338,7 +353,8 @@ public final class YamlParser {
           "Pipeline must declare either \"transforms\" or both \"source\" and \"sink\"");
     }
 
-    return new PipelineSpec(type, windowing, resourceHints, transforms, extraTransforms, source, sink);
+    return new PipelineSpec(
+        type, windowing, resourceHints, transforms, extraTransforms, source, sink);
   }
 
   private List<TransformSpec> bindTransformList(
@@ -426,7 +442,8 @@ public final class YamlParser {
       for (int i = 0; i < node.size(); i++) {
         JsonNode item = node.get(i);
         if (!item.isTextual()) {
-          ctx.error("YAML_018", path + "[" + i + "]", "Input list entry must be a string reference");
+          ctx.error(
+              "YAML_018", path + "[" + i + "]", "Input list entry must be a string reference");
         } else {
           list.add(item.asText());
         }
@@ -439,8 +456,7 @@ public final class YamlParser {
       while (it.hasNext()) {
         Map.Entry<String, JsonNode> e = it.next();
         if (!e.getValue().isTextual()) {
-          ctx.error(
-              "YAML_018", path + "." + e.getKey(), "Named input reference must be a string");
+          ctx.error("YAML_018", path + "." + e.getKey(), "Named input reference must be a string");
         } else {
           named.put(e.getKey(), e.getValue().asText());
         }
@@ -489,8 +505,12 @@ public final class YamlParser {
   }
 
   private ProviderEntry bindProvider(ObjectNode node) {
-    String include = node.has("include") && node.get("include").isTextual() ? node.get("include").asText() : null;
-    String type = node.has("type") && node.get("type").isTextual() ? node.get("type").asText() : null;
+    String include =
+        node.has("include") && node.get("include").isTextual()
+            ? node.get("include").asText()
+            : null;
+    String type =
+        node.has("type") && node.get("type").isTextual() ? node.get("type").asText() : null;
     Map<String, String> transforms = new LinkedHashMap<>();
     if (node.has("transforms") && node.get("transforms").isObject()) {
       node.get("transforms")
@@ -505,13 +525,16 @@ public final class YamlParser {
     String name = textOrNull(node, "name", path, ctx);
     List<TestElementsSpec> mockInputs = bindTestElementsList(node, "mock_inputs", path, ctx);
     List<TestElementsSpec> mockOutputs = bindTestElementsList(node, "mock_outputs", path, ctx);
-    List<TestElementsSpec> expectedInputs = bindTestElementsList(node, "expected_inputs", path, ctx);
-    List<TestElementsSpec> expectedOutputs = bindTestElementsList(node, "expected_outputs", path, ctx);
+    List<TestElementsSpec> expectedInputs =
+        bindTestElementsList(node, "expected_inputs", path, ctx);
+    List<TestElementsSpec> expectedOutputs =
+        bindTestElementsList(node, "expected_outputs", path, ctx);
     List<String> allowedSources = new ArrayList<>();
     if (node.has("allowed_sources") && node.get("allowed_sources").isArray()) {
       node.get("allowed_sources").forEach(n -> allowedSources.add(n.asText()));
     }
-    return new TestCase(name, mockInputs, mockOutputs, expectedInputs, expectedOutputs, allowedSources);
+    return new TestCase(
+        name, mockInputs, mockOutputs, expectedInputs, expectedOutputs, allowedSources);
   }
 
   private List<TestElementsSpec> bindTestElementsList(
@@ -544,7 +567,8 @@ public final class YamlParser {
     return result;
   }
 
-  private static String textOrNull(ObjectNode node, String key, String parentPath, ParseContext ctx) {
+  private static String textOrNull(
+      ObjectNode node, String key, String parentPath, ParseContext ctx) {
     if (!node.has(key) || node.get(key).isNull()) {
       return null;
     }
@@ -598,7 +622,9 @@ public final class YamlParser {
     }
 
     void error(String code, String path, String message) {
-      diagnostics.add(Diagnostic.error(code, new Origin(sourceId, spans.getOrDefault(path, Span.UNKNOWN), path), message));
+      diagnostics.add(
+          Diagnostic.error(
+              code, new Origin(sourceId, spans.getOrDefault(path, Span.UNKNOWN), path), message));
     }
 
     void warn(String code, String path, Span span, String message) {
@@ -611,11 +637,17 @@ public final class YamlParser {
       }
       nodeCount++;
       if (nodeCount > policy.maxNodes()) {
-        error("POLICY_002", path, "YAML document exceeds maxNodes budget (" + policy.maxNodes() + ")");
+        error(
+            "POLICY_002",
+            path,
+            "YAML document exceeds maxNodes budget (" + policy.maxNodes() + ")");
         return NullNode.instance;
       }
       if (depth > policy.maxDepth()) {
-        error("POLICY_003", path, "YAML document exceeds maxDepth budget (" + policy.maxDepth() + ")");
+        error(
+            "POLICY_003",
+            path,
+            "YAML document exceeds maxDepth budget (" + policy.maxDepth() + ")");
         return NullNode.instance;
       }
 
@@ -663,7 +695,8 @@ public final class YamlParser {
           Node keyNode = tuple.getKeyNode();
           if (keyNode instanceof ScalarNode kScalar
               && (Tag.MERGE.equals(kScalar.getTag())
-                  || ("<<".equals(kScalar.getValue()) && kScalar.getScalarStyle() == ScalarStyle.PLAIN))
+                  || ("<<".equals(kScalar.getValue())
+                      && kScalar.getScalarStyle() == ScalarStyle.PLAIN))
               && !policy.allowAliases()) {
             diagnostics.add(
                 Diagnostic.error(
@@ -697,7 +730,10 @@ public final class YamlParser {
                 "YAML_090",
                 childPath,
                 spanOf(keyScalar),
-                "Unquoted key \"" + key + "\" is treated as a string under YAML 1.2 (PyYAML/YAML 1.1 treats it as boolean)");
+                "Unquoted key \""
+                    + key
+                    + "\" is treated as a string under YAML 1.2 (PyYAML/YAML 1.1 treats it as"
+                    + " boolean)");
           }
           JsonNode value = convertNode(tuple.getValueNode(), childPath, depth + 1);
           obj.set(key, value);
@@ -724,7 +760,9 @@ public final class YamlParser {
 
     private JsonNode convertScalar(ScalarNode scalar, String path, Span span) {
       Tag tag = scalar.getTag();
-      if (tag != null && !STANDARD_SCALAR_TAGS.contains(tag.getValue()) && !policy.allowCustomTags()) {
+      if (tag != null
+          && !STANDARD_SCALAR_TAGS.contains(tag.getValue())
+          && !policy.allowCustomTags()) {
         diagnostics.add(
             Diagnostic.error(
                 "POLICY_006",
@@ -746,7 +784,11 @@ public final class YamlParser {
       }
 
       // YAML 1.2 Core Schema resolution for plain scalars
-      if (raw.isEmpty() || "null".equals(raw) || "Null".equals(raw) || "NULL".equals(raw) || "~".equals(raw)) {
+      if (raw.isEmpty()
+          || "null".equals(raw)
+          || "Null".equals(raw)
+          || "NULL".equals(raw)
+          || "~".equals(raw)) {
         explicitNulls.add(path);
         return NullNode.instance;
       }
@@ -763,19 +805,26 @@ public final class YamlParser {
               "YAML_090",
               path,
               span,
-              "Unquoted scalar \"" + raw + "\" is a string in YAML 1.2 Core Schema (differs from PyYAML/YAML 1.1 boolean)");
+              "Unquoted scalar \""
+                  + raw
+                  + "\" is a string in YAML 1.2 Core Schema (differs from PyYAML/YAML 1.1"
+                  + " boolean)");
         } else if (LEADING_ZERO_INT.matcher(raw).matches()) {
           warn(
               "YAML_091",
               path,
               span,
-              "Unquoted leading-zero integer \"" + raw + "\" is base-10 in YAML 1.2 (quote it if it is an identifier)");
+              "Unquoted leading-zero integer \""
+                  + raw
+                  + "\" is base-10 in YAML 1.2 (quote it if it is an identifier)");
         } else if (ISO_DATE_LIKE.matcher(raw).matches()) {
           warn(
               "YAML_092",
               path,
               span,
-              "Unquoted date-like scalar \"" + raw + "\" is preserved as a string in YAML 1.2 Core Schema");
+              "Unquoted date-like scalar \""
+                  + raw
+                  + "\" is preserved as a string in YAML 1.2 Core Schema");
         }
       }
 

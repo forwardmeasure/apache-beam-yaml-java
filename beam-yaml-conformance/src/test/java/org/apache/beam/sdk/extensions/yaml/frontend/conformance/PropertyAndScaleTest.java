@@ -27,7 +27,8 @@ import org.junit.jupiter.api.Test;
  */
 class PropertyAndScaleTest {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
   private final PipelinePlanner planner = new PipelinePlanner();
 
   @Test
@@ -48,7 +49,12 @@ class PropertyAndScaleTest {
         if (rng.nextBoolean() && i >= 2) {
           int p2 = rng.nextInt(i);
           if (p2 != p1) {
-            nodes.add(tx("MapToFields", "N" + i, new InputSpec(null, List.of("N" + p1, "N" + p2), Map.of()), mapCfg));
+            nodes.add(
+                tx(
+                    "MapToFields",
+                    "N" + i,
+                    new InputSpec(null, List.of("N" + p1, "N" + p2), Map.of()),
+                    mapCfg));
             continue;
           }
         }
@@ -62,7 +68,10 @@ class PropertyAndScaleTest {
       ExecutionPlan pA = planner.plan(docOf(nodes)).orThrow();
       ExecutionPlan pB = planner.plan(docOf(shuffled)).orThrow();
 
-      assertEquals(pA.digest(), pB.digest(), "Trial " + trial + " digest must not depend on declaration order");
+      assertEquals(
+          pA.digest(),
+          pB.digest(),
+          "Trial " + trial + " digest must not depend on declaration order");
       assertEquals(
           pA.outputContract(OutputRef.main("N" + (n - 1))),
           pB.outputContract(OutputRef.main("N" + (n - 1))));
@@ -70,14 +79,11 @@ class PropertyAndScaleTest {
       // Inject a guaranteed cycle: N{last} -> N{targetIdx} -> N{last}
       List<TransformSpec> cyclic = new ArrayList<>(nodes);
       int targetIdx = 1 + rng.nextInt(n - 2);
-      cyclic.set(
-          targetIdx,
-          tx("MapToFields", "N" + targetIdx, single("N" + (n - 1)), mapCfg));
-      cyclic.set(
-          n - 1,
-          tx("MapToFields", "N" + (n - 1), single("N" + targetIdx), mapCfg));
+      cyclic.set(targetIdx, tx("MapToFields", "N" + targetIdx, single("N" + (n - 1)), mapCfg));
+      cyclic.set(n - 1, tx("MapToFields", "N" + (n - 1), single("N" + targetIdx), mapCfg));
       Outcome<ExecutionPlan> cyclicOutcome = planner.plan(docOf(cyclic));
-      assertTrue(cyclicOutcome.isFailure(), "Trial " + trial + " injected cycle must fail planning");
+      assertTrue(
+          cyclicOutcome.isFailure(), "Trial " + trial + " injected cycle must fail planning");
       assertEquals("GRAPH_003", cyclicOutcome.errors().get(0).code());
     }
   }
@@ -159,7 +165,8 @@ class PropertyAndScaleTest {
   }
 
   private static TransformSpec tx(String type, String name, InputSpec input, ObjectNode config) {
-    return new TransformSpec(type, name, input, null, null, null, null, config, List.of(), List.of(), null, null, null);
+    return new TransformSpec(
+        type, name, input, null, null, null, null, config, List.of(), List.of(), null, null, null);
   }
 
   private static Document docOf(List<TransformSpec> nodes) {

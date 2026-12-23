@@ -27,7 +27,8 @@ import org.junit.jupiter.api.Test;
  */
 class ConformanceSuiteTest {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
 
   @Test
   void upstreamYamlTransformIsAbsentFromClasspath() {
@@ -67,7 +68,9 @@ class ConformanceSuiteTest {
 
     List<TransformSpec> list = new ArrayList<>(1_000);
     list.add(
-        new TransformSpec("Create", "N0", null, null, null, null, null, createCfg, List.of(), List.of(), null, null, null));
+        new TransformSpec(
+            "Create", "N0", null, null, null, null, null, createCfg, List.of(), List.of(), null,
+            null, null));
     for (int i = 1; i < 1_000; i++) {
       list.add(
           new TransformSpec(
@@ -102,7 +105,8 @@ class ConformanceSuiteTest {
   @Test
   void independentDefinitionOrderDoesNotChangePlannedSchema() {
     BeamYaml yaml = BeamYaml.standard();
-    String a = """
+    String a =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -118,7 +122,8 @@ class ConformanceSuiteTest {
                   id: customer_id
                   jurisdiction: country
         """;
-    String b = """
+    String b =
+        """
         pipeline:
           transforms:
             - type: MapToFields
@@ -134,8 +139,20 @@ class ConformanceSuiteTest {
                 elements:
                   - {customer_id: "001", country: "GB"}
         """;
-    ExecutionPlan p1 = yaml.plan(yaml.parse(org.apache.beam.sdk.extensions.yaml.frontend.parser.Source.text(a, "a.yaml")).orThrow()).orThrow();
-    ExecutionPlan p2 = yaml.plan(yaml.parse(org.apache.beam.sdk.extensions.yaml.frontend.parser.Source.text(b, "b.yaml")).orThrow()).orThrow();
+    ExecutionPlan p1 =
+        yaml.plan(
+                yaml.parse(
+                        org.apache.beam.sdk.extensions.yaml.frontend.parser.Source.text(
+                            a, "a.yaml"))
+                    .orThrow())
+            .orThrow();
+    ExecutionPlan p2 =
+        yaml.plan(
+                yaml.parse(
+                        org.apache.beam.sdk.extensions.yaml.frontend.parser.Source.text(
+                            b, "b.yaml"))
+                    .orThrow())
+            .orThrow();
     assertEquals(p1.digest(), p2.digest());
   }
 }

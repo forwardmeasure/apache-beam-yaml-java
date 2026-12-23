@@ -42,7 +42,8 @@ import org.junit.jupiter.api.Test;
  */
 class OperatorsAndStreamingTest {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
   private final PipelinePlanner planner = new PipelinePlanner();
   private final PipelineCompiler compiler = new PipelineCompiler();
 
@@ -74,7 +75,8 @@ class OperatorsAndStreamingTest {
 
     Document doc =
         new Document(
-            new PipelineSpec("composite", null, null, List.of(src, flt, exp, cmb), List.of(), null, null),
+            new PipelineSpec(
+                "composite", null, null, List.of(src, flt, exp, cmb), List.of(), null, null),
             List.of(),
             null,
             List.of());
@@ -128,7 +130,12 @@ class OperatorsAndStreamingTest {
                 List.of(
                     tx("Create", "Customers", null, leftCfg),
                     tx("Create", "Orders", null, rightCfg),
-                    tx("Join", "Joined", new InputSpec(null, List.of(), Map.of("left", "Customers", "right", "Orders")), joinCfg)),
+                    tx(
+                        "Join",
+                        "Joined",
+                        new InputSpec(
+                            null, List.of(), Map.of("left", "Customers", "right", "Orders")),
+                        joinCfg)),
                 List.of(),
                 null,
                 null),
@@ -143,10 +150,14 @@ class OperatorsAndStreamingTest {
     PAssert.that(joined)
         .containsInAnyOrder(
             Row.withSchema(outSchema)
-                .withFieldValues(Map.of("left_cid", "1", "left_name", "Alice", "right_cid", "1", "right_oid", "o1"))
+                .withFieldValues(
+                    Map.of(
+                        "left_cid", "1", "left_name", "Alice", "right_cid", "1", "right_oid", "o1"))
                 .build(),
             Row.withSchema(outSchema)
-                .withFieldValues(Map.of("left_cid", "1", "left_name", "Alice", "right_cid", "1", "right_oid", "o2"))
+                .withFieldValues(
+                    Map.of(
+                        "left_cid", "1", "left_name", "Alice", "right_cid", "1", "right_oid", "o2"))
                 .build());
     assertEquals(PipelineResult.State.DONE, compiled.pipeline().run().waitUntilFinish());
   }
@@ -154,12 +165,9 @@ class OperatorsAndStreamingTest {
   @Test
   void section10_deterministicEventTimeAndLateDataWithTestStream() {
     // UTC event times and fixed 1-hour windows:
-    // B at 09:01, A at 10:00, B at 09:59 while watermark stays < 10:00 -> B's [09:00,10:00) window has count 2.
-    Schema eventSchema =
-        Schema.builder()
-            .addStringField("key")
-            .addStringField("ts")
-            .build();
+    // B at 09:01, A at 10:00, B at 09:59 while watermark stays < 10:00 -> B's [09:00,10:00) window
+    // has count 2.
+    Schema eventSchema = Schema.builder().addStringField("key").addStringField("ts").build();
 
     Instant base = Instant.parse("2026-12-22T09:00:00Z");
     Row b0901 = Row.withSchema(eventSchema).addValues("B", "2026-12-22T09:01:00Z").build();
@@ -177,32 +185,55 @@ class OperatorsAndStreamingTest {
             .advanceWatermarkToInfinity();
 
     ObjectNode winCfg = JSON.createObjectNode();
-    winCfg.putObject("windowing").put("type", "fixed").put("size", "1h").put("allowed_lateness", "0s");
+    winCfg
+        .putObject("windowing")
+        .put("type", "fixed")
+        .put("size", "1h")
+        .put("allowed_lateness", "0s");
     ObjectNode cmbCfg = JSON.createObjectNode();
     cmbCfg.putArray("group_by").add("key");
     cmbCfg.putObject("combine").putObject("cnt").put("fn", "count");
 
     var winNode =
-        planner.plan(
-            new Document(
-                new PipelineSpec(
-                    "composite",
-                    null,
-                    null,
-                    List.of(
-                        tx("Create", "Src", null, JSON.createObjectNode().set("elements", JSON.createArrayNode().add(JSON.createObjectNode().put("key", "B").put("ts", "x")))),
-                        tx("WindowInto", "Win", single("Src"), winCfg),
-                        tx("Combine", "CountByKey", single("Win"), cmbCfg)),
+        planner
+            .plan(
+                new Document(
+                    new PipelineSpec(
+                        "composite",
+                        null,
+                        null,
+                        List.of(
+                            tx(
+                                "Create",
+                                "Src",
+                                null,
+                                JSON.createObjectNode()
+                                    .set(
+                                        "elements",
+                                        JSON.createArrayNode()
+                                            .add(
+                                                JSON.createObjectNode()
+                                                    .put("key", "B")
+                                                    .put("ts", "x")))),
+                            tx("WindowInto", "Win", single("Src"), winCfg),
+                            tx("Combine", "CountByKey", single("Win"), cmbCfg)),
+                        List.of(),
+                        null,
+                        null),
                     List.of(),
                     null,
-                    null),
-                List.of(),
-                null,
-                List.of())).orThrow();
+                    List.of()))
+            .orThrow();
 
     PCollection<Row> events1 = p1.apply("Stream1", stream1).setRowSchema(eventSchema);
-    var wOut1 = CoreBindings.windowInto().apply(p1, winNode.node("Win").orElseThrow(), Map.of("input", events1)).get("main");
-    var cOut1 = CoreBindings.combine().apply(p1, winNode.node("CountByKey").orElseThrow(), Map.of("input", wOut1)).get("main");
+    var wOut1 =
+        CoreBindings.windowInto()
+            .apply(p1, winNode.node("Win").orElseThrow(), Map.of("input", events1))
+            .get("main");
+    var cOut1 =
+        CoreBindings.combine()
+            .apply(p1, winNode.node("CountByKey").orElseThrow(), Map.of("input", wOut1))
+            .get("main");
     Schema countSchema = Schema.builder().addStringField("key").addInt64Field("cnt").build();
     PAssert.that(cOut1)
         .containsInAnyOrder(
@@ -210,7 +241,8 @@ class OperatorsAndStreamingTest {
             Row.withSchema(countSchema).addValues("A", 1L).build());
     assertEquals(PipelineResult.State.DONE, p1.run().waitUntilFinish());
 
-    // Case 2: watermark advances past 10:00 before 09:59 arrives -> 09:59 is dropped (allowed_lateness=0s)
+    // Case 2: watermark advances past 10:00 before 09:59 arrives -> 09:59 is dropped
+    // (allowed_lateness=0s)
     Pipeline p2 = Pipeline.create();
     TestStream<Row> stream2 =
         TestStream.create(org.apache.beam.sdk.schemas.SchemaCoder.of(eventSchema))
@@ -221,8 +253,14 @@ class OperatorsAndStreamingTest {
             .advanceWatermarkToInfinity();
 
     PCollection<Row> events2 = p2.apply("Stream2", stream2).setRowSchema(eventSchema);
-    var wOut2 = CoreBindings.windowInto().apply(p2, winNode.node("Win").orElseThrow(), Map.of("input", events2)).get("main");
-    var cOut2 = CoreBindings.combine().apply(p2, winNode.node("CountByKey").orElseThrow(), Map.of("input", wOut2)).get("main");
+    var wOut2 =
+        CoreBindings.windowInto()
+            .apply(p2, winNode.node("Win").orElseThrow(), Map.of("input", events2))
+            .get("main");
+    var cOut2 =
+        CoreBindings.combine()
+            .apply(p2, winNode.node("CountByKey").orElseThrow(), Map.of("input", wOut2))
+            .get("main");
     PAssert.that(cOut2)
         .containsInAnyOrder(
             Row.withSchema(countSchema).addValues("B", 1L).build(),
@@ -278,10 +316,12 @@ class OperatorsAndStreamingTest {
           }
         };
 
-    SchemaTransformAdapter adapter = new SchemaTransformAdapter(fakeProvider, "test:append-suffix:v1");
+    SchemaTransformAdapter adapter =
+        new SchemaTransformAdapter(fakeProvider, "test:append-suffix:v1");
     Pipeline p = Pipeline.create();
     PCollection<Row> in =
-        p.apply(Create.of(Row.withSchema(rowSchema).addValue("hi").build()).withRowSchema(rowSchema));
+        p.apply(
+            Create.of(Row.withSchema(rowSchema).addValue("hi").build()).withRowSchema(rowSchema));
     Row cfgRow = Row.withSchema(cfgSchema).addValue("!").build();
     Map<String, PCollection<Row>> out = adapter.apply(p, "Suffix", cfgRow, Map.of("input", in));
     PAssert.that(out.get("output"))
@@ -354,6 +394,7 @@ class OperatorsAndStreamingTest {
   }
 
   private static TransformSpec tx(String type, String name, InputSpec input, ObjectNode config) {
-    return new TransformSpec(type, name, input, null, null, null, null, config, List.of(), List.of(), null, null, null);
+    return new TransformSpec(
+        type, name, input, null, null, null, null, config, List.of(), List.of(), null, null, null);
   }
 }

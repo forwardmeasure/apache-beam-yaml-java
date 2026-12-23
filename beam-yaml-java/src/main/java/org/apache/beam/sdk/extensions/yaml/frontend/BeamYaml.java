@@ -32,14 +32,11 @@ public final class BeamYaml {
   private final PipelinePlanner planner;
   private final PipelineCompiler compiler;
 
-  private BeamYaml(
-      InputPolicy inputPolicy,
-      String profile,
-      Map<String, NodeBinding> bindings) {
+  private BeamYaml(InputPolicy inputPolicy, String profile, Map<String, NodeBinding> bindings) {
     this.parser = new YamlParser(inputPolicy);
     this.emitter = new YamlEmitter();
-    Map<String, org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor> descriptors =
-        new LinkedHashMap<>();
+    Map<String, org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor>
+        descriptors = new LinkedHashMap<>();
     bindings.forEach((k, v) -> descriptors.put(k, v.descriptor()));
     this.planner = new PipelinePlanner(new BindingCatalogue(profile, descriptors));
     this.compiler = new PipelineCompiler(bindings);

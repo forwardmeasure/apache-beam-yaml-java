@@ -7,10 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -29,7 +26,6 @@ import org.apache.beam.sdk.extensions.yaml.frontend.model.PipelineSpec;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.TransformSpec;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.WindowingSpec;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Diagnostic;
-import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Origin;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Outcome;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.SourceId;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.SourceMap;
@@ -45,7 +41,8 @@ import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.SourceMap;
  */
 public final class PipelinePlanner {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON =
+      org.apache.beam.sdk.extensions.yaml.frontend.model.BeamJson.mapper();
   private static final Set<String> ALLOWED_LANGUAGES = Set.of("java", "generic");
 
   private final BindingCatalogue catalogue;
@@ -83,7 +80,8 @@ public final class PipelinePlanner {
     WindowContract rootWindow =
         pipeline.windowing() == null
             ? WindowContract.GLOBAL
-            : toWindowContract(pipeline.windowing(), "$.pipeline.windowing", sourceMap, diagnostics);
+            : toWindowContract(
+                pipeline.windowing(), "$.pipeline.windowing", sourceMap, diagnostics);
 
     // Stage 3: Expand pipeline graph into flat DraftNode list with explicit scopes
     List<DraftNode> drafts = new ArrayList<>();
@@ -94,16 +92,12 @@ public final class PipelinePlanner {
     boolean isChain = "chain".equals(rootType);
     List<TransformSpec> rootTransforms =
         assembleTransforms(
-            pipeline.source(), pipeline.transforms(), pipeline.extraTransforms(), pipeline.sink(), isChain);
-    expandScope(
-        "",
-        "$.pipeline",
-        rootTransforms,
-        isChain,
-        null,
-        null,
-        rootWindow,
-        state);
+            pipeline.source(),
+            pipeline.transforms(),
+            pipeline.extraTransforms(),
+            pipeline.sink(),
+            isChain);
+    expandScope("", "$.pipeline", rootTransforms, isChain, null, null, rootWindow, state);
 
     if (hasErrors(diagnostics)) {
       return Outcome.failure(diagnostics);
@@ -154,9 +148,13 @@ public final class PipelinePlanner {
             Diagnostic.error(
                 "FEATURE_001",
                 sourceMap.originOf(d.yamlPath + ".type"),
-                "Unsupported transform type \"" + d.type + "\" in pure-Java profile \""
-                    + catalogue.profile() + "\"",
-                "Supported types: " + String.join(", ", new java.util.TreeSet<>(catalogue.supportedTypes()))));
+                "Unsupported transform type \""
+                    + d.type
+                    + "\" in pure-Java profile \""
+                    + catalogue.profile()
+                    + "\"",
+                "Supported types: "
+                    + String.join(", ", new java.util.TreeSet<>(catalogue.supportedTypes()))));
         continue;
       }
 
@@ -168,8 +166,11 @@ public final class PipelinePlanner {
               Diagnostic.error(
                   "FEATURE_002",
                   sourceMap.originOf(d.yamlPath + ".config.language"),
-                  "Unsupported language \"" + d.config.get("language").asText()
-                      + "\" on transform \"" + d.nodeId + "\". Pure-Java execution permits no Python or external runtime fallback."));
+                  "Unsupported language \""
+                      + d.config.get("language").asText()
+                      + "\" on transform \""
+                      + d.nodeId
+                      + "\". Pure-Java execution permits no Python or external runtime fallback."));
           continue;
         }
       }
@@ -180,7 +181,11 @@ public final class PipelinePlanner {
             Diagnostic.error(
                 "FEATURE_003",
                 sourceMap.originOf(d.yamlPath + ".config.error_handling.output"),
-                "Transform \"" + d.type + "\" does not support declared error_handling output \"" + declaredError + "\""));
+                "Transform \""
+                    + d.type
+                    + "\" does not support declared error_handling output \""
+                    + declaredError
+                    + "\""));
         continue;
       }
 
@@ -293,8 +298,11 @@ public final class PipelinePlanner {
             Diagnostic.error(
                 "GRAPH_004",
                 state.sourceMap.originOf(itemYamlPath + ".name"),
-                "Duplicate transform name \"" + spec.name() + "\" in scope \""
-                    + (scopePath.isEmpty() ? "<root>" : scopePath) + "\"",
+                "Duplicate transform name \""
+                    + spec.name()
+                    + "\" in scope \""
+                    + (scopePath.isEmpty() ? "<root>" : scopePath)
+                    + "\"",
                 "Conflicts with existing transform at " + existing.yamlPath,
                 List.of(state.sourceMap.originOf(existing.yamlPath))));
         continue;
@@ -303,14 +311,19 @@ public final class PipelinePlanner {
       WindowContract nodeWindow =
           spec.windowing() == null
               ? inheritedWindow
-              : toWindowContract(spec.windowing(), itemYamlPath + ".windowing", state.sourceMap, state.diagnostics);
+              : toWindowContract(
+                  spec.windowing(),
+                  itemYamlPath + ".windowing",
+                  state.sourceMap,
+                  state.diagnostics);
 
       // Nested chain or composite expansion
       if ("chain".equals(spec.type()) || "composite".equals(spec.type())) {
         boolean nestedChain = "chain".equals(spec.type());
         String nestedIncoming = isChain ? prevNodeId : extractSingleInput(spec.input());
         List<TransformSpec> inner =
-            assembleTransforms(spec.source(), spec.transforms(), spec.extraTransforms(), spec.sink(), nestedChain);
+            assembleTransforms(
+                spec.source(), spec.transforms(), spec.extraTransforms(), spec.sink(), nestedChain);
         String exportedId =
             expandScope(
                 fullNodeId,
@@ -346,12 +359,17 @@ public final class PipelinePlanner {
       draft.outputSpec = spec.output();
 
       if (isChain) {
-        if (spec.input() != null && (spec.input().single() != null || !spec.input()._list().isEmpty() || !spec.input().named().isEmpty())) {
+        if (spec.input() != null
+            && (spec.input().single() != null
+                || !spec.input()._list().isEmpty()
+                || !spec.input().named().isEmpty())) {
           state.diagnostics.add(
               Diagnostic.error(
                   "GRAPH_005",
                   state.sourceMap.originOf(itemYamlPath + ".input"),
-                  "Explicit \"input\" is not permitted inside a chain transform \"" + fullNodeId + "\""));
+                  "Explicit \"input\" is not permitted inside a chain transform \""
+                      + fullNodeId
+                      + "\""));
         } else if (prevNodeId != null) {
           draft.rawInputs = new InputSpec(prevNodeId, List.of(), Map.of());
           draft.implicitChainInput = true;
@@ -386,7 +404,8 @@ public final class PipelinePlanner {
       OutputRef ref =
           node.implicitChainInput
               ? OutputRef.main(input.single())
-              : resolveRef(input.single(), node.scopePath, node.yamlPath + ".input", byId, scopes, state);
+              : resolveRef(
+                  input.single(), node.scopePath, node.yamlPath + ".input", byId, scopes, state);
       if (ref != null) {
         node.resolvedEdges.add(new PlannedEdge(node.nodeId, "input", ref));
       }
@@ -427,7 +446,8 @@ public final class PipelinePlanner {
           flatten.resolvedEdges.add(new PlannedEdge(flatten.nodeId, "input_" + i, listRefs.get(i)));
         }
         implicitFlattens.add(flatten);
-        node.resolvedEdges.add(new PlannedEdge(node.nodeId, "input", OutputRef.main(flatten.nodeId)));
+        node.resolvedEdges.add(
+            new PlannedEdge(node.nodeId, "input", OutputRef.main(flatten.nodeId)));
       }
       return;
     }
@@ -534,7 +554,10 @@ public final class PipelinePlanner {
               "GRAPH_002",
               state.sourceMap.originOf(yamlPath),
               "Ambiguous type reference \"" + nameOrType + "\" in scope \"" + scopeLabel + "\"",
-              "Multiple transforms share type \"" + nameOrType + "\": " + String.join(", ", candidates)));
+              "Multiple transforms share type \""
+                  + nameOrType
+                  + "\": "
+                  + String.join(", ", candidates)));
       return OutputRef.of(candidates.get(0), outputPort);
     }
 
@@ -651,7 +674,8 @@ public final class PipelinePlanner {
 
     switch (type) {
       case "Create" -> {
-        RowContract schema = inferCreateSchema(cfg, node.yamlPath + ".config.elements", sourceMap, diagnostics);
+        RowContract schema =
+            inferCreateSchema(cfg, node.yamlPath + ".config.elements", sourceMap, diagnostics);
         if (schema == null) {
           return null;
         }
@@ -662,7 +686,8 @@ public final class PipelinePlanner {
         if (input == null) {
           return null;
         }
-        RowContract outSchema = inferMapToFieldsSchema(node, input.schema(), cfg, sourceMap, diagnostics);
+        RowContract outSchema =
+            inferMapToFieldsSchema(node, input.schema(), cfg, sourceMap, diagnostics);
         if (outSchema == null) {
           return null;
         }
@@ -694,8 +719,12 @@ public final class PipelinePlanner {
                     "TYPE_006",
                     sourceMap.originOf(node.yamlPath),
                     "Flatten inputs have incompatible schemas",
-                    "First input schema: " + first.schema().fieldNames()
-                        + "; input[" + i + "] schema: " + next.schema().fieldNames()));
+                    "First input schema: "
+                        + first.schema().fieldNames()
+                        + "; input["
+                        + i
+                        + "] schema: "
+                        + next.schema().fieldNames()));
             return null;
           }
           if (next.boundedness() == Boundedness.UNBOUNDED) {
@@ -726,7 +755,11 @@ public final class PipelinePlanner {
                 Diagnostic.error(
                     "TYPE_004",
                     sourceMap.originOf(node.yamlPath + ".config.keep"),
-                    "Field \"" + missing.get(0) + "\" is unavailable from " + sourceLabel(node) + ".",
+                    "Field \""
+                        + missing.get(0)
+                        + "\" is unavailable from "
+                        + sourceLabel(node)
+                        + ".",
                     "Available fields are " + formatFieldList(input.schema()) + "."));
             return null;
           }
@@ -814,7 +847,10 @@ public final class PipelinePlanner {
             return null;
           }
         }
-        outputs.put("main", new CollectionContract(new RowContract(outFields), input.boundedness(), input.window()));
+        outputs.put(
+            "main",
+            new CollectionContract(
+                new RowContract(outFields), input.boundedness(), input.window()));
       }
       case "Combine" -> {
         CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
@@ -830,7 +866,8 @@ public final class PipelinePlanner {
               Diagnostic.error(
                   "TYPE_010",
                   sourceMap.originOf(node.yamlPath),
-                  "Global Combine over an unbounded input with default global window is unsupported. Apply WindowInto first."));
+                  "Global Combine over an unbounded input with default global window is"
+                      + " unsupported. Apply WindowInto first."));
           return null;
         }
         List<FieldContract> outFields = new ArrayList<>();
@@ -871,7 +908,11 @@ public final class PipelinePlanner {
                   Diagnostic.error(
                       "TYPE_004",
                       sourceMap.originOf(node.yamlPath + ".config.combine." + outName),
-                      "Sum field \"" + valField + "\" is unavailable from " + sourceLabel(node) + ".",
+                      "Sum field \""
+                          + valField
+                          + "\" is unavailable from "
+                          + sourceLabel(node)
+                          + ".",
                       "Available fields are " + formatFieldList(input.schema()) + "."));
               return null;
             }
@@ -894,7 +935,10 @@ public final class PipelinePlanner {
             return null;
           }
         }
-        outputs.put("main", new CollectionContract(new RowContract(outFields), input.boundedness(), input.window()));
+        outputs.put(
+            "main",
+            new CollectionContract(
+                new RowContract(outFields), input.boundedness(), input.window()));
       }
       case "Join" -> {
         if (node.resolvedEdges.size() != 2) {
@@ -902,7 +946,9 @@ public final class PipelinePlanner {
               Diagnostic.error(
                   "GRAPH_007",
                   sourceMap.originOf(node.yamlPath + ".input"),
-                  "Join requires exactly two named inputs (found " + node.resolvedEdges.size() + ")"));
+                  "Join requires exactly two named inputs (found "
+                      + node.resolvedEdges.size()
+                      + ")"));
           return null;
         }
         PlannedEdge leftEdge = node.resolvedEdges.get(0);
@@ -912,22 +958,28 @@ public final class PipelinePlanner {
         if (left == null || right == null) {
           return null;
         }
-        if (left.boundedness() == Boundedness.UNBOUNDED || right.boundedness() == Boundedness.UNBOUNDED) {
+        if (left.boundedness() == Boundedness.UNBOUNDED
+            || right.boundedness() == Boundedness.UNBOUNDED) {
           diagnostics.add(
               Diagnostic.error(
                   "FEATURE_006",
                   sourceMap.originOf(node.yamlPath),
-                  "Unbounded streaming joins are not supported in this profile (bounded equijoin only)"));
+                  "Unbounded streaming joins are not supported in this profile (bounded equijoin"
+                      + " only)"));
           return null;
         }
         List<FieldContract> merged = new ArrayList<>();
         for (FieldContract f : left.schema().fields()) {
-          merged.add(FieldContract.of(leftEdge.inputPort() + "_" + f.name(), f.type(), f.nullable()));
+          merged.add(
+              FieldContract.of(leftEdge.inputPort() + "_" + f.name(), f.type(), f.nullable()));
         }
         for (FieldContract f : right.schema().fields()) {
-          merged.add(FieldContract.of(rightEdge.inputPort() + "_" + f.name(), f.type(), f.nullable()));
+          merged.add(
+              FieldContract.of(rightEdge.inputPort() + "_" + f.name(), f.type(), f.nullable()));
         }
-        outputs.put("main", new CollectionContract(new RowContract(merged), Boundedness.BOUNDED, left.window()));
+        outputs.put(
+            "main",
+            new CollectionContract(new RowContract(merged), Boundedness.BOUNDED, left.window()));
       }
       case "AssignTimestamps" -> {
         CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
@@ -940,7 +992,11 @@ public final class PipelinePlanner {
               Diagnostic.error(
                   "TYPE_004",
                   sourceMap.originOf(node.yamlPath + ".config.timestamp"),
-                  "Timestamp field \"" + tsField + "\" is unavailable from " + sourceLabel(node) + ".",
+                  "Timestamp field \""
+                      + tsField
+                      + "\" is unavailable from "
+                      + sourceLabel(node)
+                      + ".",
                   "Available fields are " + formatFieldList(input.schema()) + "."));
           return null;
         }
@@ -952,7 +1008,9 @@ public final class PipelinePlanner {
         if (input == null) {
           return null;
         }
-        WindowContract w = parseWindowingNode(cfg.path("windowing"), node.yamlPath + ".config.windowing", sourceMap, diagnostics);
+        WindowContract w =
+            parseWindowingNode(
+                cfg.path("windowing"), node.yamlPath + ".config.windowing", sourceMap, diagnostics);
         if (w == null) {
           return null;
         }
@@ -967,7 +1025,9 @@ public final class PipelinePlanner {
                   "ReadFromText requires a string \"path\""));
           return null;
         }
-        RowContract schema = parseDeclaredSchema(cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
+        RowContract schema =
+            parseDeclaredSchema(
+                cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
         if (schema == null) {
           schema = new RowContract(List.of(FieldContract.of("line", FieldType.STRING, false)));
         }
@@ -997,14 +1057,19 @@ public final class PipelinePlanner {
                   "ReadFromKafka requires \"bootstrap_servers\" and \"topic\""));
           return null;
         }
-        RowContract schema = parseDeclaredSchema(cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
+        RowContract schema =
+            parseDeclaredSchema(
+                cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
         if (schema == null) {
-          schema = new RowContract(List.of(
-              FieldContract.of("key", FieldType.STRING, true),
-              FieldContract.of("value", FieldType.STRING, false)));
+          schema =
+              new RowContract(
+                  List.of(
+                      FieldContract.of("key", FieldType.STRING, true),
+                      FieldContract.of("value", FieldType.STRING, false)));
         }
         outputs.put("main", new CollectionContract(schema, Boundedness.UNBOUNDED, node.windowing));
-        addErrorOutputIfDeclared(outputs, cfg, new CollectionContract(schema, Boundedness.UNBOUNDED, node.windowing));
+        addErrorOutputIfDeclared(
+            outputs, cfg, new CollectionContract(schema, Boundedness.UNBOUNDED, node.windowing));
       }
       case "WriteToKafka" -> {
         if (!cfg.has("bootstrap_servers") || !cfg.has("topic")) {
@@ -1063,7 +1128,9 @@ public final class PipelinePlanner {
                   cfg.get("schema"), node.yamlPath + ".config.schema", sourceMap, diagnostics);
           CollectionContract out =
               new CollectionContract(
-                  declared != null ? declared : input.schema(), input.boundedness(), input.window());
+                  declared != null ? declared : input.schema(),
+                  input.boundedness(),
+                  input.window());
           outputs.put("main", out);
           if (binding.supportsErrorOutput()) {
             addErrorOutputIfDeclared(outputs, cfg, input);
@@ -1099,7 +1166,9 @@ public final class PipelinePlanner {
     Iterator<Map.Entry<String, JsonNode>> it = first.properties().iterator();
     while (it.hasNext()) {
       Map.Entry<String, JsonNode> e = it.next();
-      FieldContract fc = inferFieldContract(e.getKey(), e.getValue(), yamlPath + "[0]." + e.getKey(), sourceMap, diagnostics);
+      FieldContract fc =
+          inferFieldContract(
+              e.getKey(), e.getValue(), yamlPath + "[0]." + e.getKey(), sourceMap, diagnostics);
       if (fc == null) {
         return null;
       }
@@ -1113,7 +1182,9 @@ public final class PipelinePlanner {
       if (!row.isObject()) {
         diagnostics.add(
             Diagnostic.error(
-                "TYPE_002", sourceMap.originOf(rowPath), "Create element at index " + i + " must be a mapping"));
+                "TYPE_002",
+                sourceMap.originOf(rowPath),
+                "Create element at index " + i + " must be a mapping"));
         return null;
       }
       if (row.size() != byName.size()) {
@@ -1135,7 +1206,8 @@ public final class PipelinePlanner {
                   "Create element at index " + i + " is missing field \"" + name + "\""));
           return null;
         }
-        FieldContract next = inferFieldContract(name, row.get(name), rowPath + "." + name, sourceMap, diagnostics);
+        FieldContract next =
+            inferFieldContract(name, row.get(name), rowPath + "." + name, sourceMap, diagnostics);
         if (next == null) {
           return null;
         }
@@ -1145,8 +1217,14 @@ public final class PipelinePlanner {
               Diagnostic.error(
                   "TYPE_003",
                   sourceMap.originOf(rowPath + "." + name),
-                  "Incompatible type for field \"" + name + "\" in Create row " + i
-                      + ": expected " + entry.getValue().type() + ", got " + next.type()));
+                  "Incompatible type for field \""
+                      + name
+                      + "\" in Create row "
+                      + i
+                      + ": expected "
+                      + entry.getValue().type()
+                      + ", got "
+                      + next.type()));
           return null;
         }
       }
@@ -1177,7 +1255,8 @@ public final class PipelinePlanner {
                 "Empty array in Create field \"" + name + "\" has ambiguous element type"));
         return null;
       }
-      FieldContract firstEl = inferFieldContract(name + "[]", val.get(0), path + "[0]", sourceMap, diagnostics);
+      FieldContract firstEl =
+          inferFieldContract(name + "[]", val.get(0), path + "[0]", sourceMap, diagnostics);
       if (firstEl == null) {
         return null;
       }
@@ -1187,7 +1266,9 @@ public final class PipelinePlanner {
         Diagnostic.error(
             "TYPE_003",
             sourceMap.originOf(path),
-            "Unsupported value type in Create field \"" + name + "\" (all-null or mixed types require explicit schema)"));
+            "Unsupported value type in Create field \""
+                + name
+                + "\" (all-null or mixed types require explicit schema)"));
     return null;
   }
 
@@ -1231,7 +1312,9 @@ public final class PipelinePlanner {
             Diagnostic.error(
                 "FEATURE_004",
                 sourceMap.originOf(exprPath),
-                "Only string field-reference expressions are supported for MapToFields field \"" + targetName + "\""));
+                "Only string field-reference expressions are supported for MapToFields field \""
+                    + targetName
+                    + "\""));
         return null;
       }
       String rawExpr = exprNode.asText();
@@ -1240,7 +1323,10 @@ public final class PipelinePlanner {
             Diagnostic.error(
                 "FEATURE_004",
                 sourceMap.originOf(exprPath),
-                "Unsupported MapToFields expression \"" + rawExpr + "\" for field \"" + targetName
+                "Unsupported MapToFields expression \""
+                    + rawExpr
+                    + "\" for field \""
+                    + targetName
                     + "\". Only plain field projection/renaming is supported in this binding."));
         return null;
       }
@@ -1262,7 +1348,10 @@ public final class PipelinePlanner {
 
   private static RowContract parseDeclaredSchema(
       JsonNode schemaNode, String yamlPath, SourceMap sourceMap, List<Diagnostic> diagnostics) {
-    if (schemaNode == null || schemaNode.isNull() || !schemaNode.isObject() || schemaNode.isEmpty()) {
+    if (schemaNode == null
+        || schemaNode.isNull()
+        || !schemaNode.isObject()
+        || schemaNode.isEmpty()) {
       return null;
     }
     List<FieldContract> fields = new ArrayList<>();
@@ -1283,7 +1372,11 @@ public final class PipelinePlanner {
                   Diagnostic.error(
                       "TYPE_015",
                       sourceMap.originOf(yamlPath + "." + e.getKey()),
-                      "Unsupported declared schema type \"" + e.getValue().asText() + "\" for field \"" + e.getKey() + "\""));
+                      "Unsupported declared schema type \""
+                          + e.getValue().asText()
+                          + "\" for field \""
+                          + e.getKey()
+                          + "\""));
               yield null;
             }
           };
@@ -1305,8 +1398,11 @@ public final class PipelinePlanner {
           Diagnostic.error(
               "GRAPH_006",
               sourceMap.originOf(node.yamlPath + ".input"),
-              "Transform \"" + node.nodeId + "\" requires exactly one input (found "
-                  + node.resolvedEdges.size() + ")"));
+              "Transform \""
+                  + node.nodeId
+                  + "\" requires exactly one input (found "
+                  + node.resolvedEdges.size()
+                  + ")"));
       return null;
     }
     return resolveEdgeContract(node.resolvedEdges.get(0), plannedById);
@@ -1355,7 +1451,11 @@ public final class PipelinePlanner {
       return WindowContract.GLOBAL;
     }
     return new WindowContract(
-        type, spec.size(), spec.every(), spec.gap(), spec.allowedLateness() == null ? "0s" : spec.allowedLateness());
+        type,
+        spec.size(),
+        spec.every(),
+        spec.gap(),
+        spec.allowedLateness() == null ? "0s" : spec.allowedLateness());
   }
 
   private static WindowContract parseWindowingNode(
@@ -1374,7 +1474,9 @@ public final class PipelinePlanner {
           Diagnostic.error(
               "FEATURE_007",
               sourceMap.originOf(yamlPath + ".type"),
-              "Unsupported window type \"" + type + "\" (supported: global, fixed, sliding, sessions)"));
+              "Unsupported window type \""
+                  + type
+                  + "\" (supported: global, fixed, sliding, sessions)"));
       return null;
     }
     String size = node.has("size") ? node.get("size").asText() : null;
@@ -1384,19 +1486,25 @@ public final class PipelinePlanner {
     if (("fixed".equals(type) || "sliding".equals(type)) && (size == null || size.isBlank())) {
       diagnostics.add(
           Diagnostic.error(
-              "TYPE_016", sourceMap.originOf(yamlPath + ".size"), "Window type \"" + type + "\" requires \"size\""));
+              "TYPE_016",
+              sourceMap.originOf(yamlPath + ".size"),
+              "Window type \"" + type + "\" requires \"size\""));
       return null;
     }
     if ("sliding".equals(type) && (every == null || every.isBlank())) {
       diagnostics.add(
           Diagnostic.error(
-              "TYPE_016", sourceMap.originOf(yamlPath + ".every"), "Sliding window requires \"every\""));
+              "TYPE_016",
+              sourceMap.originOf(yamlPath + ".every"),
+              "Sliding window requires \"every\""));
       return null;
     }
     if ("sessions".equals(type) && (gap == null || gap.isBlank())) {
       diagnostics.add(
           Diagnostic.error(
-              "TYPE_016", sourceMap.originOf(yamlPath + ".gap"), "Session window requires \"gap\""));
+              "TYPE_016",
+              sourceMap.originOf(yamlPath + ".gap"),
+              "Session window requires \"gap\""));
       return null;
     }
     return new WindowContract(type, size, every, gap, lateness);
@@ -1443,9 +1551,7 @@ public final class PipelinePlanner {
     root.put("profile", profile);
     ArrayNode arr = root.putArray("nodes");
     List<PlannedNode> canonicalNodes =
-        nodes.stream()
-            .sorted(java.util.Comparator.comparing(PlannedNode::nodeId))
-            .toList();
+        nodes.stream().sorted(java.util.Comparator.comparing(PlannedNode::nodeId)).toList();
     for (PlannedNode n : canonicalNodes) {
       ObjectNode obj = arr.addObject();
       obj.put("id", n.nodeId());
@@ -1523,11 +1629,12 @@ public final class PipelinePlanner {
 
     String describeAvailable() {
       Set<String> all = new LinkedHashSet<>(byExplicitName.keySet());
-      byType.forEach((t, list) -> {
-        if (list.size() == 1) {
-          all.add(t);
-        }
-      });
+      byType.forEach(
+          (t, list) -> {
+            if (list.size() == 1) {
+              all.add(t);
+            }
+          });
       return all.isEmpty() ? "<none>" : String.join(", ", all);
     }
   }

@@ -2,7 +2,6 @@ package org.apache.beam.sdk.extensions.yaml.frontend.compiler;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -13,9 +12,7 @@ import org.apache.beam.sdk.Pipeline;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.CollectionContract;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.FieldContract;
-import org.apache.beam.sdk.extensions.yaml.frontend.planning.FieldType;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PlannedNode;
-import org.apache.beam.sdk.extensions.yaml.frontend.planning.RowContract;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.SimpleExpression;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.WindowContract;
 import org.apache.beam.sdk.schemas.Schema;
@@ -23,7 +20,6 @@ import org.apache.beam.sdk.schemas.transforms.Select;
 import org.apache.beam.sdk.transforms.Combine;
 import org.apache.beam.sdk.transforms.DoFn;
 import org.apache.beam.sdk.transforms.Flatten;
-import org.apache.beam.sdk.transforms.GroupByKey;
 import org.apache.beam.sdk.transforms.ParDo;
 import org.apache.beam.sdk.transforms.SerializableFunction;
 import org.apache.beam.sdk.transforms.WithKeys;
@@ -76,7 +72,8 @@ public final class CoreBindings {
 
   public static NodeBinding create() {
     BindingDescriptor desc =
-        new BindingDescriptor("Create", "beam-yaml.core.create", "1.0.0", true, false, false, "sdk");
+        new BindingDescriptor(
+            "Create", "beam-yaml.core.create", "1.0.0", true, false, false, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -145,7 +142,8 @@ public final class CoreBindings {
 
   public static NodeBinding flatten() {
     BindingDescriptor desc =
-        new BindingDescriptor("Flatten", "beam-yaml.core.flatten", "1.0.0", false, false, false, "sdk");
+        new BindingDescriptor(
+            "Flatten", "beam-yaml.core.flatten", "1.0.0", false, false, false, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -168,7 +166,8 @@ public final class CoreBindings {
 
   public static NodeBinding filter() {
     BindingDescriptor desc =
-        new BindingDescriptor("Filter", "beam-yaml.core.filter", "1.0.0", false, false, true, "sdk");
+        new BindingDescriptor(
+            "Filter", "beam-yaml.core.filter", "1.0.0", false, false, true, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -206,7 +205,8 @@ public final class CoreBindings {
 
   public static NodeBinding partition() {
     BindingDescriptor desc =
-        new BindingDescriptor("Partition", "beam-yaml.core.partition", "1.0.0", false, false, false, "sdk");
+        new BindingDescriptor(
+            "Partition", "beam-yaml.core.partition", "1.0.0", false, false, false, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -220,7 +220,10 @@ public final class CoreBindings {
         String by = node.config().path("by").asText();
         List<String> names = new ArrayList<>();
         node.config().path("outputs").forEach(o -> names.add(o.asText()));
-        String unknown = node.config().has("unknown_output") ? node.config().get("unknown_output").asText() : null;
+        String unknown =
+            node.config().has("unknown_output")
+                ? node.config().get("unknown_output").asText()
+                : null;
 
         Map<String, TupleTag<Row>> tags = new LinkedHashMap<>();
         TupleTag<Row> firstTag = null;
@@ -258,7 +261,8 @@ public final class CoreBindings {
 
   public static NodeBinding explode() {
     BindingDescriptor desc =
-        new BindingDescriptor("Explode", "beam-yaml.core.explode", "1.0.0", false, false, false, "sdk");
+        new BindingDescriptor(
+            "Explode", "beam-yaml.core.explode", "1.0.0", false, false, false, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -282,7 +286,8 @@ public final class CoreBindings {
 
   public static NodeBinding combine() {
     BindingDescriptor desc =
-        new BindingDescriptor("Combine", "beam-yaml.core.combine", "1.0.0", false, false, false, "sdk");
+        new BindingDescriptor(
+            "Combine", "beam-yaml.core.combine", "1.0.0", false, false, false, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -296,30 +301,34 @@ public final class CoreBindings {
         List<String> groupBy = new ArrayList<>();
         node.config().path("group_by").forEach(g -> groupBy.add(g.asText()));
         List<CombineAgg> aggs = new ArrayList<>();
-        node.config().path("combine").properties().forEach(e -> {
-          JsonNode spec = e.getValue();
-          String fn = spec.isObject() ? spec.path("fn").asText("") : spec.asText("");
-          String valField = spec.isObject() ? spec.path("value").asText("") : "";
-          aggs.add(new CombineAgg(e.getKey(), fn.toLowerCase(), valField));
-        });
+        node.config()
+            .path("combine")
+            .properties()
+            .forEach(
+                e -> {
+                  JsonNode spec = e.getValue();
+                  String fn = spec.isObject() ? spec.path("fn").asText("") : spec.asText("");
+                  String valField = spec.isObject() ? spec.path("value").asText("") : "";
+                  aggs.add(new CombineAgg(e.getKey(), fn.toLowerCase(), valField));
+                });
         Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
         Schema keySchema =
             Schema.builder()
-                .addFields(
-                    groupBy.stream()
-                        .map(in.getSchema()::getField)
-                        .toList())
+                .addFields(groupBy.stream().map(in.getSchema()::getField).toList())
                 .build();
 
         PCollection<Row> result =
             in.apply(
                     node.beamLabel() + "/KeyBy",
-                    WithKeys.of((SerializableFunction<Row, Row>) r -> extractKeyRow(r, groupBy, keySchema)))
-                .setCoder(org.apache.beam.sdk.coders.KvCoder.of(
-                    org.apache.beam.sdk.schemas.SchemaCoder.of(keySchema),
-                    in.getCoder()))
+                    WithKeys.of(
+                        (SerializableFunction<Row, Row>) r -> extractKeyRow(r, groupBy, keySchema)))
+                .setCoder(
+                    org.apache.beam.sdk.coders.KvCoder.of(
+                        org.apache.beam.sdk.schemas.SchemaCoder.of(keySchema), in.getCoder()))
                 .apply(node.beamLabel() + "/Combine", Combine.perKey(new MultiAggCombineFn(aggs)))
-                .apply(node.beamLabel() + "/ToRow", ParDo.of(new CombineOutputDoFn(groupBy, aggs, outSchema)))
+                .apply(
+                    node.beamLabel() + "/ToRow",
+                    ParDo.of(new CombineOutputDoFn(groupBy, aggs, outSchema)))
                 .setRowSchema(outSchema);
         return Map.of("main", result);
       }
@@ -356,22 +365,29 @@ public final class CoreBindings {
         TupleTag<Row> rightTag = new TupleTag<>(rightPort);
         PCollection<KV<String, Row>> keyedLeft =
             left.apply(
-                node.beamLabel() + "/KeyLeft",
-                WithKeys.of((SerializableFunction<Row, String>) r -> {
-                  Object v = r.getValue(leftKey);
-                  return v == null ? "" : v.toString();
-                }))
-                .setCoder(org.apache.beam.sdk.coders.KvCoder.of(
-                    org.apache.beam.sdk.coders.StringUtf8Coder.of(), left.getCoder()));
+                    node.beamLabel() + "/KeyLeft",
+                    WithKeys.of(
+                        (SerializableFunction<Row, String>)
+                            r -> {
+                              Object v = r.getValue(leftKey);
+                              return v == null ? "" : v.toString();
+                            }))
+                .setCoder(
+                    org.apache.beam.sdk.coders.KvCoder.of(
+                        org.apache.beam.sdk.coders.StringUtf8Coder.of(), left.getCoder()));
         PCollection<KV<String, Row>> keyedRight =
-            right.apply(
-                node.beamLabel() + "/KeyRight",
-                WithKeys.of((SerializableFunction<Row, String>) r -> {
-                  Object v = r.getValue(rightKey);
-                  return v == null ? "" : v.toString();
-                }))
-                .setCoder(org.apache.beam.sdk.coders.KvCoder.of(
-                    org.apache.beam.sdk.coders.StringUtf8Coder.of(), right.getCoder()));
+            right
+                .apply(
+                    node.beamLabel() + "/KeyRight",
+                    WithKeys.of(
+                        (SerializableFunction<Row, String>)
+                            r -> {
+                              Object v = r.getValue(rightKey);
+                              return v == null ? "" : v.toString();
+                            }))
+                .setCoder(
+                    org.apache.beam.sdk.coders.KvCoder.of(
+                        org.apache.beam.sdk.coders.StringUtf8Coder.of(), right.getCoder()));
 
         PCollection<KV<String, CoGbkResult>> joined =
             KeyedPCollectionTuple.of(leftTag, keyedLeft)
@@ -379,9 +395,12 @@ public final class CoreBindings {
                 .apply(node.beamLabel() + "/CoGroupByKey", CoGroupByKey.create());
 
         PCollection<Row> rows =
-            joined.apply(
+            joined
+                .apply(
                     node.beamLabel() + "/Emit",
-                    ParDo.of(new JoinEmitDoFn(leftTag, rightTag, leftPort, rightPort, joinType, outSchema)))
+                    ParDo.of(
+                        new JoinEmitDoFn(
+                            leftTag, rightTag, leftPort, rightPort, joinType, outSchema)))
                 .setRowSchema(outSchema);
         return Map.of("main", rows);
       }
@@ -391,7 +410,13 @@ public final class CoreBindings {
   public static NodeBinding assignTimestamps() {
     BindingDescriptor desc =
         new BindingDescriptor(
-            "AssignTimestamps", "beam-yaml.core.assign-timestamps", "1.0.0", false, false, true, "sdk");
+            "AssignTimestamps",
+            "beam-yaml.core.assign-timestamps",
+            "1.0.0",
+            false,
+            false,
+            true,
+            "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -407,7 +432,8 @@ public final class CoreBindings {
             in.apply(
                 node.beamLabel(),
                 WithTimestamps.of(
-                    (SerializableFunction<Row, Instant>) row -> extractInstant(row.getValue(tsField))));
+                    (SerializableFunction<Row, Instant>)
+                        row -> extractInstant(row.getValue(tsField))));
         return Map.of("main", stamped);
       }
     };
@@ -415,7 +441,8 @@ public final class CoreBindings {
 
   public static NodeBinding windowInto() {
     BindingDescriptor desc =
-        new BindingDescriptor("WindowInto", "beam-yaml.core.window-into", "1.0.0", false, false, false, "sdk");
+        new BindingDescriptor(
+            "WindowInto", "beam-yaml.core.window-into", "1.0.0", false, false, false, "sdk");
     return new NodeBinding() {
       @Override
       public BindingDescriptor descriptor() {
@@ -430,16 +457,20 @@ public final class CoreBindings {
         Duration allowedLateness = parseDuration(w.allowedLateness());
         Window<Row> window =
             switch (w.type()) {
-              case "fixed" -> Window.<Row>into(FixedWindows.of(parseDuration(w.size())))
-                  .withAllowedLateness(allowedLateness)
-                  .discardingFiredPanes();
-              case "sliding" -> Window.<Row>into(
-                      SlidingWindows.of(parseDuration(w.size())).every(parseDuration(w.every())))
-                  .withAllowedLateness(allowedLateness)
-                  .discardingFiredPanes();
-              case "sessions" -> Window.<Row>into(Sessions.withGapDuration(parseDuration(w.gap())))
-                  .withAllowedLateness(allowedLateness)
-                  .discardingFiredPanes();
+              case "fixed" ->
+                  Window.<Row>into(FixedWindows.of(parseDuration(w.size())))
+                      .withAllowedLateness(allowedLateness)
+                      .discardingFiredPanes();
+              case "sliding" ->
+                  Window.<Row>into(
+                          SlidingWindows.of(parseDuration(w.size()))
+                              .every(parseDuration(w.every())))
+                      .withAllowedLateness(allowedLateness)
+                      .discardingFiredPanes();
+              case "sessions" ->
+                  Window.<Row>into(Sessions.withGapDuration(parseDuration(w.gap())))
+                      .withAllowedLateness(allowedLateness)
+                      .discardingFiredPanes();
               default -> Window.into(new GlobalWindows());
             };
         return Map.of("main", in.apply(node.beamLabel(), window));
@@ -597,7 +628,8 @@ public final class CoreBindings {
     }
   }
 
-  private record CombineAgg(String outputName, String fn, String valueField) implements Serializable {}
+  private record CombineAgg(String outputName, String fn, String valueField)
+      implements Serializable {}
 
   private static final class MultiAggCombineFn extends Combine.CombineFn<Row, long[], long[]> {
     private final List<CombineAgg> aggs;

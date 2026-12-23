@@ -1,11 +1,6 @@
 package org.apache.beam.sdk.extensions.yaml.frontend.planning;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /** Static capability descriptor describing a supported YAML transform binding for planning. */
 public record BindingDescriptor(
