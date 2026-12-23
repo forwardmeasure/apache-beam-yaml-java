@@ -237,6 +237,26 @@ $defs:
           type: string
       auto_offset_reset:
         type: string
+      bounded_to_latest_offsets:
+        type: boolean
+        description: Snapshot topic partitions and read deterministically through current exclusive end offsets.
+      start_offsets:
+        type: object
+        description: Optional map of partition id string to inclusive start offset (used with stop_offsets; missing partitions default to beginning offset).
+        additionalProperties:
+          type: integer
+          minimum: 0
+      stop_offsets:
+        type: object
+        description: Map of partition id string to exclusive end offset covering every partition of the topic (mutually exclusive with bounded_to_latest_offsets).
+        additionalProperties:
+          type: integer
+          minimum: 0
+      max_num_records:
+        type: integer
+        minimum: 1
+      max_read_time:
+        type: string
       error_handling:
         type: object
         properties:

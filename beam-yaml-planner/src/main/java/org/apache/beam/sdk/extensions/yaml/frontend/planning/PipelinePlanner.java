@@ -1002,9 +1002,13 @@ public final class PipelinePlanner {
                       FieldContract.of("key", FieldType.STRING, true),
                       FieldContract.of("value", FieldType.STRING, false)));
         }
-        outputs.put("main", new CollectionContract(schema, Boundedness.UNBOUNDED, node.windowing));
+        boolean offsetBounded =
+            cfg.path("bounded_to_latest_offsets").asBoolean(false)
+                || (cfg.has("stop_offsets") && !cfg.get("stop_offsets").isNull());
+        Boundedness boundedness = offsetBounded ? Boundedness.BOUNDED : Boundedness.UNBOUNDED;
+        outputs.put("main", new CollectionContract(schema, boundedness, node.windowing));
         addErrorOutputIfDeclared(
-            outputs, cfg, new CollectionContract(schema, Boundedness.UNBOUNDED, node.windowing));
+            outputs, cfg, new CollectionContract(schema, boundedness, node.windowing));
       }
       case "WriteToKafka" -> {
         if (!cfg.has("bootstrap_servers") || !cfg.has("topic")) {
