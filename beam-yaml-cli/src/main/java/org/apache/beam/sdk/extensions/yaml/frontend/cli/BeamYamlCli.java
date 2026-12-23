@@ -56,12 +56,23 @@ public final class BeamYamlCli {
     try {
       return switch (cmd) {
         case "version" -> {
-          out.println("apache-beam-yaml-java 0.1.0-SNAPSHOT (profile=" + yaml.catalogue().profile() + ", beam=2.78.0, pure-java)");
+          out.println(
+              "apache-beam-yaml-java 0.1.0-SNAPSHOT (profile="
+                  + yaml.catalogue().profile()
+                  + ", beam=2.78.0, pure-java)");
           yield EXIT_OK;
         }
         case "providers" -> {
           for (BindingDescriptor d : yaml.catalogue().descriptors().values()) {
-            out.println(d.yamlType() + "\t" + d.bindingId() + "@" + d.version() + "\t(" + d.implementationKind() + ")");
+            out.println(
+                d.yamlType()
+                    + "\t"
+                    + d.bindingId()
+                    + "@"
+                    + d.version()
+                    + "\t("
+                    + d.implementationKind()
+                    + ")");
           }
           yield EXIT_OK;
         }
@@ -77,7 +88,8 @@ public final class BeamYamlCli {
             err.println("Usage: beam-yaml explain <file.yaml> [--format json|text]");
             yield EXIT_USAGE;
           }
-          boolean json = args.length >= 4 && "--format".equals(args[2]) && "json".equalsIgnoreCase(args[3]);
+          boolean json =
+              args.length >= 4 && "--format".equals(args[2]) && "json".equalsIgnoreCase(args[3]);
           yield explain(yaml, Path.of(args[1]), json, out, err);
         }
         case "test" -> {
@@ -119,7 +131,8 @@ public final class BeamYamlCli {
     return EXIT_OK;
   }
 
-  private static int explain(BeamYaml yaml, Path file, boolean json, PrintStream out, PrintStream err) {
+  private static int explain(
+      BeamYaml yaml, Path file, boolean json, PrintStream out, PrintStream err) {
     Outcome<ParsedDocument> parsed = yaml.parse(Source.path(file));
     if (parsed.isFailure()) {
       return printFailure(parsed.diagnostics(), err);
@@ -153,7 +166,8 @@ public final class BeamYamlCli {
         r.diagnostics().forEach(d -> err.println(d.format()));
       }
     }
-    out.println("Summary: " + report.passedCount() + " passed, " + report.failedCount() + " failed");
+    out.println(
+        "Summary: " + report.passedCount() + " passed, " + report.failedCount() + " failed");
     return report.allPassed() ? EXIT_OK : EXIT_ASSERTION;
   }
 
@@ -172,7 +186,8 @@ public final class BeamYamlCli {
       return printFailure(compiled.diagnostics(), err);
     }
     try {
-      PipelineResult.State state = compiled.value().orElseThrow().pipeline().run().waitUntilFinish();
+      PipelineResult.State state =
+          compiled.value().orElseThrow().pipeline().run().waitUntilFinish();
       out.println("STATE " + state);
       return state == PipelineResult.State.DONE ? EXIT_OK : EXIT_RUNTIME;
     } catch (RuntimeException ex) {

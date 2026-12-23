@@ -43,8 +43,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Deep integration tests running compiled pure-Java Beam YAML pipelines against a real Apache
- * Kafka container via Testcontainers (zero Mockito).
+ * Deep integration tests running compiled pure-Java Beam YAML pipelines against a real Apache Kafka
+ * container via Testcontainers (zero Mockito).
  *
  * <p>Covers:
  *
@@ -59,15 +59,15 @@ import org.testcontainers.kafka.KafkaContainer;
 @Testcontainers(disabledWithoutDocker = true)
 class KafkaBindingsIT {
 
-  @Container
-  static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
+  @Container static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
 
   @Test
   void writesAndVerifiesRealMessagesInTestcontainersKafka() {
     String topic = "beam-yaml-write-" + UUID.randomUUID();
     String bootstrap = KAFKA.getBootstrapServers();
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: Create
@@ -83,7 +83,8 @@ class KafkaBindingsIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, topic);
+        """
+            .formatted(bootstrap, topic);
 
     CompiledPipeline compiled = compileYaml(yaml);
     assertEquals(PipelineResult.State.DONE, compiled.pipeline().run().waitUntilFinish());
@@ -107,7 +108,8 @@ class KafkaBindingsIT {
             Map.entry("002", "CA"),
             Map.entry("003", "US")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -129,7 +131,8 @@ class KafkaBindingsIT {
                 fields:
                   id: key
                   jurisdiction: value
-        """.formatted(bootstrap, topic);
+        """
+            .formatted(bootstrap, topic);
 
     CompiledPipeline compiled = compileYaml(yaml);
     PCollection<Row> projected = compiled.rows(OutputRef.main("Project")).orThrow();
@@ -162,7 +165,8 @@ class KafkaBindingsIT {
             Map.entry("030", "CA"),
             Map.entry("030", "CA")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -183,7 +187,8 @@ class KafkaBindingsIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
     CompiledPipeline compiled = compileYaml(yaml);
     assertEquals(PipelineResult.State.DONE, compiled.pipeline().run().waitUntilFinish());
@@ -195,7 +200,8 @@ class KafkaBindingsIT {
 
   @Test
   void rejectsBlankBootstrapServersOrTopicBeforePipelineSubmission() {
-    String missingBootstrap = """
+    String missingBootstrap =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -210,7 +216,8 @@ class KafkaBindingsIT {
             () -> compileYaml(missingBootstrap));
     assertTrue(e1.getMessage().contains("BIND_005"), e1.getMessage());
 
-    String missingTopic = """
+    String missingTopic =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka

@@ -18,7 +18,7 @@
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <groupId>io.github.forwardmeasure</groupId>
+        <groupId>com.forwardmeasure.beam</groupId>
         <artifactId>beam-yaml-bom</artifactId>
         <version>${beam-yaml.version}</version>
         <type>pom</type>
@@ -29,7 +29,7 @@
 
   <dependencies>
     <dependency>
-      <groupId>io.github.forwardmeasure</groupId>
+      <groupId>com.forwardmeasure.beam</groupId>
       <artifactId>beam-yaml-java</artifactId>
     </dependency>
     <dependency>

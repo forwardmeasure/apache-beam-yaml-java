@@ -6,6 +6,8 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.apache.beam.sdk.Pipeline;
+import org.apache.beam.sdk.coders.KvCoder;
+import org.apache.beam.sdk.coders.StringUtf8Coder;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.NodeBinding;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.SchemaConverter;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
@@ -14,8 +16,6 @@ import org.apache.beam.sdk.io.kafka.KafkaIO;
 import org.apache.beam.sdk.schemas.Schema;
 import org.apache.beam.sdk.transforms.DoFn;
 import org.apache.beam.sdk.transforms.ParDo;
-import org.apache.beam.sdk.coders.KvCoder;
-import org.apache.beam.sdk.coders.StringUtf8Coder;
 import org.apache.beam.sdk.values.KV;
 import org.apache.beam.sdk.values.PCollection;
 import org.apache.beam.sdk.values.Row;
@@ -68,7 +68,8 @@ public final class KafkaBindings {
         Map<String, Object> consumerUpdates = new HashMap<>();
         consumerUpdates.put("auto.offset.reset", autoOffset);
         if (cfg.has("consumer_config_updates") && cfg.get("consumer_config_updates").isObject()) {
-          Iterator<Map.Entry<String, JsonNode>> it = cfg.get("consumer_config_updates").properties().iterator();
+          Iterator<Map.Entry<String, JsonNode>> it =
+              cfg.get("consumer_config_updates").properties().iterator();
           while (it.hasNext()) {
             Map.Entry<String, JsonNode> e = it.next();
             consumerUpdates.put(e.getKey(), e.getValue().asText());

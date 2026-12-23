@@ -21,8 +21,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Tier 2 integration suite: containerized Apache Spark 4.2.1 standalone cluster (Master + Worker
- * + Kafka on a shared Docker {@link Network} with internal DNS aliases).
+ * Tier 2 integration suite: containerized Apache Spark 4.2.1 standalone cluster (Master + Worker +
+ * Kafka on a shared Docker {@link Network} with internal DNS aliases).
  *
  * <p>Opt-in via {@code -DsparkClusterIT=true} so normal CI stays fast. Verifies Spark Master REST
  * readiness, Worker registration, and Worker restart/recovery wiring.
@@ -59,8 +59,7 @@ class SparkClusterContainerIT {
           .withExposedPorts(7077, 8080)
           .waitingFor(Wait.forHttp("/json/").forPort(8080).forStatusCode(200));
 
-  @Container
-  static final GenericContainer<?> SPARK_WORKER = newWorker();
+  @Container static final GenericContainer<?> SPARK_WORKER = newWorker();
 
   @Test
   @Order(1)

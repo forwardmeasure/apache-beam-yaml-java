@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>io.github.forwardmeasure</groupId>
+  <groupId>com.forwardmeasure.beam</groupId>
   <artifactId>beam-yaml-parent</artifactId>
   <version>${revision}</version>
   <packaging>pom</packaging>
@@ -440,6 +440,9 @@
                     <exclude>org.mockito:*</exclude>
                     <exclude>com.forwardmeasure.*:*</exclude>
                   </excludes>
+                  <includes>
+                    <include>com.forwardmeasure.beam:*</include>
+                  </includes>
                 </bannedDependencies>
               </rules>
               <fail>true</fail>

@@ -54,8 +54,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Tier 2 integration suite: full containerized Apache Flink 2.2 cluster (JobManager + TaskManager
- * + Kafka on a shared Docker {@link Network} with internal DNS aliases).
+ * Tier 2 integration suite: full containerized Apache Flink 2.2 cluster (JobManager + TaskManager +
+ * Kafka on a shared Docker {@link Network} with internal DNS aliases).
  *
  * <p>Opt-in via {@code -DflinkClusterIT=true} so normal CI stays fast. Covers:
  *
@@ -63,8 +63,8 @@ import org.testcontainers.kafka.KafkaContainer;
  *   <li>REST readiness &amp; TaskManager slot registration
  *   <li>Real remote Beam YAML job submission ({@code ReadFromKafka -> Filter -> Combine ->
  *       MapToFields -> WriteToKafka}) executing inside the TaskManager over {@code kafka:19092}
- *   <li>TaskManager failover (stop + replacement start) followed by successful job execution on
- *       the recovered cluster
+ *   <li>TaskManager failover (stop + replacement start) followed by successful job execution on the
+ *       recovered cluster
  * </ol>
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -99,8 +99,7 @@ class FlinkClusterContainerIT {
           .withExposedPorts(8081)
           .waitingFor(Wait.forHttp("/overview").forPort(8081).forStatusCode(200));
 
-  @Container
-  static final GenericContainer<?> TASK_MANAGER = newTaskManager();
+  @Container static final GenericContainer<?> TASK_MANAGER = newTaskManager();
 
   @Test
   @Order(1)
@@ -126,7 +125,8 @@ class FlinkClusterContainerIT {
             Map.entry("004", "DE"),
             Map.entry("005", "CA")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -163,7 +163,8 @@ class FlinkClusterContainerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(INTERNAL_KAFKA, inTopic, INTERNAL_KAFKA, outTopic);
+        """
+            .formatted(INTERNAL_KAFKA, inTopic, INTERNAL_KAFKA, outTopic);
 
     runRemoteJob(yaml, "flink-cluster-agg.yaml");
     assertKafkaRecords(hostBootstrap, outTopic, List.of("CA=2", "GB=2"));
@@ -185,7 +186,8 @@ class FlinkClusterContainerIT {
       String hostBootstrap = KAFKA.getBootstrapServers();
       seedTopic(hostBootstrap, inTopic, List.of(Map.entry("010", "GB"), Map.entry("020", "CA")));
 
-      String yaml = """
+      String yaml =
+          """
           pipeline:
             transforms:
               - type: ReadFromKafka
@@ -201,7 +203,8 @@ class FlinkClusterContainerIT {
                 config:
                   bootstrap_servers: "%s"
                   topic: "%s"
-          """.formatted(INTERNAL_KAFKA, inTopic, INTERNAL_KAFKA, outTopic);
+          """
+              .formatted(INTERNAL_KAFKA, inTopic, INTERNAL_KAFKA, outTopic);
 
       runRemoteJob(yaml, "flink-cluster-recovery.yaml");
       assertKafkaRecords(hostBootstrap, outTopic, List.of("010=GB", "020=CA"));

@@ -52,8 +52,7 @@ import org.testcontainers.kafka.KafkaContainer;
 @Testcontainers(disabledWithoutDocker = true)
 class SparkRunnerIT {
 
-  @Container
-  static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
+  @Container static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
 
   @Test
   void executesRenameContractOnSpark42Runner() {
@@ -85,7 +84,8 @@ class SparkRunnerIT {
       producer.flush();
     }
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -106,9 +106,11 @@ class SparkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    Document doc = new YamlParser().parse(Source.text(yaml, "spark-kafka.yaml")).orThrow().document();
+    Document doc =
+        new YamlParser().parse(Source.text(yaml, "spark-kafka.yaml")).orThrow().document();
     Map<String, NodeBinding> bindings = new LinkedHashMap<>(CoreBindings.standard());
     bindings.putAll(KafkaBindings.all());
     BindingCatalogue cat = BindingCatalogue.standard();
@@ -139,8 +141,7 @@ class SparkRunnerIT {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(200));
                 records.forEach(r -> received.add(r.key() + "=" + r.value()));
                 assertEquals(
-                    List.of("001=GB", "002=CA", "002=CA"),
-                    received.stream().sorted().toList());
+                    List.of("001=GB", "002=CA", "002=CA"), received.stream().sorted().toList());
               });
     }
   }
@@ -151,9 +152,18 @@ class SparkRunnerIT {
     String inTopic = "spark-agg-in-" + UUID.randomUUID();
     String outTopic = "spark-agg-out-" + UUID.randomUUID();
     String bootstrap = KAFKA.getBootstrapServers();
-    produce(bootstrap, inTopic, List.of(Map.entry("001", "GB"), Map.entry("002", "CA"), Map.entry("003", "GB"), Map.entry("004", "DE"), Map.entry("005", "CA")));
+    produce(
+        bootstrap,
+        inTopic,
+        List.of(
+            Map.entry("001", "GB"),
+            Map.entry("002", "CA"),
+            Map.entry("003", "GB"),
+            Map.entry("004", "DE"),
+            Map.entry("005", "CA")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -185,9 +195,12 @@ class SparkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    assertEquals(PipelineResult.State.DONE, compileWithKafka(yaml, "spark-agg.yaml").pipeline().run().waitUntilFinish());
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(yaml, "spark-agg.yaml").pipeline().run().waitUntilFinish());
     assertKafkaRecords(bootstrap, outTopic, List.of("CA=2", "DE=1", "GB=2"));
   }
 
@@ -199,7 +212,8 @@ class SparkRunnerIT {
     String bootstrap = KAFKA.getBootstrapServers();
     produce(bootstrap, inTopic, List.of(Map.entry("001", "FR"), Map.entry("002", "JP")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -220,9 +234,12 @@ class SparkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    assertEquals(PipelineResult.State.DONE, compileWithKafka(yaml, "spark-nomatch.yaml").pipeline().run().waitUntilFinish());
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(yaml, "spark-nomatch.yaml").pipeline().run().waitUntilFinish());
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps(bootstrap))) {
       consumer.subscribe(List.of(outTopic));
       ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(750));
@@ -242,7 +259,8 @@ class SparkRunnerIT {
     return new PipelineCompiler(bindings).compile(plan, localSparkOptions()).orThrow();
   }
 
-  private static void produce(String bootstrap, String topic, List<Map.Entry<String, String>> entries)
+  private static void produce(
+      String bootstrap, String topic, List<Map.Entry<String, String>> entries)
       throws ExecutionException, InterruptedException {
     Properties pProps = new Properties();
     pProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
@@ -266,7 +284,8 @@ class SparkRunnerIT {
     return cProps;
   }
 
-  private static void assertKafkaRecords(String bootstrap, String topic, List<String> expectedSorted) {
+  private static void assertKafkaRecords(
+      String bootstrap, String topic, List<String> expectedSorted) {
     List<String> received = new ArrayList<>();
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps(bootstrap))) {
       consumer.subscribe(List.of(topic));

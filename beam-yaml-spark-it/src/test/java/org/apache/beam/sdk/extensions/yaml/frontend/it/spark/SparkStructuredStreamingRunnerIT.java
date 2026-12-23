@@ -50,15 +50,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * Integration tests executing compiled pure-Java Beam YAML pipelines on Apache Beam's
- * {@link SparkStructuredStreamingRunner} backed by Apache Spark 4.2.1 (JDK 25 native) and
- * Testcontainers Kafka with Awaitility polling (zero Mockito).
+ * Integration tests executing compiled pure-Java Beam YAML pipelines on Apache Beam's {@link
+ * SparkStructuredStreamingRunner} backed by Apache Spark 4.2.1 (JDK 25 native) and Testcontainers
+ * Kafka with Awaitility polling (zero Mockito).
  */
 @Testcontainers(disabledWithoutDocker = true)
 class SparkStructuredStreamingRunnerIT {
 
-  @Container
-  static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
+  @Container static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
 
   @TempDir Path checkpointDir;
 
@@ -92,7 +91,8 @@ class SparkStructuredStreamingRunnerIT {
       producer.flush();
     }
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -113,7 +113,8 @@ class SparkStructuredStreamingRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
     Document doc =
         new YamlParser().parse(Source.text(yaml, "spark-sss-kafka.yaml")).orThrow().document();
@@ -149,8 +150,7 @@ class SparkStructuredStreamingRunnerIT {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(200));
                 records.forEach(r -> received.add(r.key() + "=" + r.value()));
                 assertEquals(
-                    List.of("001=GB", "002=CA", "002=CA"),
-                    received.stream().sorted().toList());
+                    List.of("001=GB", "002=CA", "002=CA"), received.stream().sorted().toList());
               });
     }
   }
@@ -166,9 +166,18 @@ class SparkStructuredStreamingRunnerIT {
     String inTopic = "sss-agg-in-" + UUID.randomUUID();
     String outTopic = "sss-agg-out-" + UUID.randomUUID();
     String bootstrap = KAFKA.getBootstrapServers();
-    produce(bootstrap, inTopic, List.of(Map.entry("001", "GB"), Map.entry("002", "CA"), Map.entry("003", "GB"), Map.entry("004", "DE"), Map.entry("005", "CA")));
+    produce(
+        bootstrap,
+        inTopic,
+        List.of(
+            Map.entry("001", "GB"),
+            Map.entry("002", "CA"),
+            Map.entry("003", "GB"),
+            Map.entry("004", "DE"),
+            Map.entry("005", "CA")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -200,9 +209,11 @@ class SparkStructuredStreamingRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    CompiledPipeline compiled = compileWithKafka(yaml, "sss-agg.yaml", checkpointDir.resolve("agg"));
+    CompiledPipeline compiled =
+        compileWithKafka(yaml, "sss-agg.yaml", checkpointDir.resolve("agg"));
     var ex =
         org.junit.jupiter.api.Assertions.assertThrows(
             org.apache.beam.sdk.Pipeline.PipelineExecutionException.class,
@@ -220,7 +231,8 @@ class SparkStructuredStreamingRunnerIT {
     String bootstrap = KAFKA.getBootstrapServers();
     createEmptyTopic(bootstrap, inTopic);
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -236,9 +248,11 @@ class SparkStructuredStreamingRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    CompiledPipeline compiled = compileWithKafka(yaml, "sss-empty.yaml", checkpointDir.resolve("empty"));
+    CompiledPipeline compiled =
+        compileWithKafka(yaml, "sss-empty.yaml", checkpointDir.resolve("empty"));
     assertEquals(PipelineResult.State.DONE, compiled.pipeline().run().waitUntilFinish());
   }
 
@@ -263,7 +277,8 @@ class SparkStructuredStreamingRunnerIT {
     }
   }
 
-  private static void produce(String bootstrap, String topic, List<Map.Entry<String, String>> entries)
+  private static void produce(
+      String bootstrap, String topic, List<Map.Entry<String, String>> entries)
       throws ExecutionException, InterruptedException {
     Properties pProps = new Properties();
     pProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
@@ -277,7 +292,8 @@ class SparkStructuredStreamingRunnerIT {
     }
   }
 
-  private static void assertKafkaRecords(String bootstrap, String topic, List<String> expectedSorted) {
+  private static void assertKafkaRecords(
+      String bootstrap, String topic, List<String> expectedSorted) {
     Properties cProps = new Properties();
     cProps.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
     cProps.put(ConsumerConfig.GROUP_ID_CONFIG, "sss-verify-" + UUID.randomUUID());

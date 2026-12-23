@@ -42,8 +42,6 @@ class BeamYamlCliTest {
             new PrintStream(outBuf, true, StandardCharsets.UTF_8),
             new PrintStream(errBuf, true, StandardCharsets.UTF_8));
     return new Result(
-        code,
-        outBuf.toString(StandardCharsets.UTF_8),
-        errBuf.toString(StandardCharsets.UTF_8));
+        code, outBuf.toString(StandardCharsets.UTF_8), errBuf.toString(StandardCharsets.UTF_8));
   }
 }

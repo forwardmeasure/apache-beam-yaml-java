@@ -55,8 +55,7 @@ import org.testcontainers.kafka.KafkaContainer;
 @Testcontainers(disabledWithoutDocker = true)
 class FlinkRunnerIT {
 
-  @Container
-  static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
+  @Container static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:3.8.0");
 
   @Test
   void executesRenameContractOnFlink22Runner() {
@@ -88,7 +87,8 @@ class FlinkRunnerIT {
       producer.flush();
     }
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -109,9 +109,11 @@ class FlinkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    Document doc = new YamlParser().parse(Source.text(yaml, "flink-kafka.yaml")).orThrow().document();
+    Document doc =
+        new YamlParser().parse(Source.text(yaml, "flink-kafka.yaml")).orThrow().document();
     Map<String, NodeBinding> bindings = new LinkedHashMap<>(CoreBindings.standard());
     bindings.putAll(KafkaBindings.all());
     BindingCatalogue cat = BindingCatalogue.standard();
@@ -142,8 +144,7 @@ class FlinkRunnerIT {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(200));
                 records.forEach(r -> received.add(r.key() + "=" + r.value()));
                 assertEquals(
-                    List.of("001=GB", "002=CA", "002=CA"),
-                    received.stream().sorted().toList());
+                    List.of("001=GB", "002=CA", "002=CA"), received.stream().sorted().toList());
               });
     }
   }
@@ -154,9 +155,18 @@ class FlinkRunnerIT {
     String inTopic = "flink-agg-in-" + UUID.randomUUID();
     String outTopic = "flink-agg-out-" + UUID.randomUUID();
     String bootstrap = KAFKA.getBootstrapServers();
-    produce(bootstrap, inTopic, List.of(Map.entry("001", "GB"), Map.entry("002", "CA"), Map.entry("003", "GB"), Map.entry("004", "DE"), Map.entry("005", "CA")));
+    produce(
+        bootstrap,
+        inTopic,
+        List.of(
+            Map.entry("001", "GB"),
+            Map.entry("002", "CA"),
+            Map.entry("003", "GB"),
+            Map.entry("004", "DE"),
+            Map.entry("005", "CA")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -188,9 +198,12 @@ class FlinkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    assertEquals(PipelineResult.State.DONE, compileWithKafka(yaml, "flink-agg.yaml").pipeline().run().waitUntilFinish());
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(yaml, "flink-agg.yaml").pipeline().run().waitUntilFinish());
     assertKafkaRecords(bootstrap, outTopic, List.of("CA=2", "DE=1", "GB=2"));
   }
 
@@ -202,7 +215,8 @@ class FlinkRunnerIT {
     String bootstrap = KAFKA.getBootstrapServers();
     createEmptyTopic(bootstrap, inTopic);
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -218,9 +232,12 @@ class FlinkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    assertEquals(PipelineResult.State.DONE, compileWithKafka(yaml, "flink-empty.yaml").pipeline().run().waitUntilFinish());
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(yaml, "flink-empty.yaml").pipeline().run().waitUntilFinish());
   }
 
   @Test
@@ -231,7 +248,8 @@ class FlinkRunnerIT {
     String bootstrap = KAFKA.getBootstrapServers();
     produce(bootstrap, inTopic, List.of(Map.entry("001", "FR"), Map.entry("002", "JP")));
 
-    String yaml = """
+    String yaml =
+        """
         pipeline:
           transforms:
             - type: ReadFromKafka
@@ -252,9 +270,12 @@ class FlinkRunnerIT {
               config:
                 bootstrap_servers: "%s"
                 topic: "%s"
-        """.formatted(bootstrap, inTopic, bootstrap, outTopic);
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
 
-    assertEquals(PipelineResult.State.DONE, compileWithKafka(yaml, "flink-nomatch.yaml").pipeline().run().waitUntilFinish());
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(yaml, "flink-nomatch.yaml").pipeline().run().waitUntilFinish());
     Properties cProps = consumerProps(bootstrap);
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(cProps)) {
       consumer.subscribe(List.of(outTopic));
@@ -284,7 +305,8 @@ class FlinkRunnerIT {
     }
   }
 
-  private static void produce(String bootstrap, String topic, List<Map.Entry<String, String>> entries)
+  private static void produce(
+      String bootstrap, String topic, List<Map.Entry<String, String>> entries)
       throws ExecutionException, InterruptedException {
     Properties pProps = new Properties();
     pProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
@@ -308,7 +330,8 @@ class FlinkRunnerIT {
     return cProps;
   }
 
-  private static void assertKafkaRecords(String bootstrap, String topic, List<String> expectedSorted) {
+  private static void assertKafkaRecords(
+      String bootstrap, String topic, List<String> expectedSorted) {
     List<String> received = new ArrayList<>();
     try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps(bootstrap))) {
       consumer.subscribe(List.of(topic));
