@@ -1050,6 +1050,9 @@ public final class PipelinePlanner {
           if (input == null) {
             return null;
           }
+          if (binding.supportsErrorOutput()) {
+            addErrorOutputIfDeclared(outputs, cfg, input);
+          }
         } else {
           CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
           if (input == null) {
