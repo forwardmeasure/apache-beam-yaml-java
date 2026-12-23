@@ -12,9 +12,11 @@ import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Diagnostic;
 import org.apache.beam.sdk.extensions.yaml.frontend.model.meta.Outcome;
 import org.apache.beam.sdk.extensions.yaml.frontend.parser.ParsedDocument;
 import org.apache.beam.sdk.extensions.yaml.frontend.parser.Source;
+import org.apache.beam.sdk.extensions.yaml.frontend.planning.BeamRunner;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.ExecutionPlan;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PlanExplainer;
+import org.apache.beam.sdk.extensions.yaml.frontend.planning.RunnerCapabilities;
 import org.apache.beam.sdk.extensions.yaml.frontend.testing.TestSuiteReport;
 import org.apache.beam.sdk.extensions.yaml.frontend.testing.YamlTestKit;
 import org.apache.beam.sdk.options.PipelineOptionsFactory;
@@ -78,10 +80,16 @@ public final class BeamYamlCli {
         }
         case "validate" -> {
           if (args.length < 2) {
-            err.println("Usage: beam-yaml validate <file.yaml>");
+            err.println(
+                "Usage: beam-yaml validate <file.yaml> [--runner"
+                    + " direct|flink|spark|dataflow|hazelcast-jet|prism]");
             yield EXIT_USAGE;
           }
-          yield validate(yaml, Path.of(args[1]), out, err);
+          BeamRunner runner = parseOptionalRunner(args, 2, err);
+          if (args.length >= 3 && runner == null) {
+            yield EXIT_USAGE;
+          }
+          yield validate(yaml, Path.of(args[1]), runner, out, err);
         }
         case "explain" -> {
           if (args.length < 2) {
@@ -104,7 +112,20 @@ public final class BeamYamlCli {
             err.println("Usage: beam-yaml run <file.yaml> [--runner direct]");
             yield EXIT_USAGE;
           }
-          yield execute(yaml, Path.of(args[1]), out, err);
+          BeamRunner runner = parseOptionalRunner(args, 2, err);
+          if (args.length >= 3 && runner == null) {
+            yield EXIT_USAGE;
+          }
+          if (runner != null && runner != BeamRunner.DIRECT) {
+            err.println(
+                "CLI 'run' executes locally on DirectRunner only; use 'validate --runner "
+                    + runner.runnerSimpleName()
+                    + "' to check compatibility or submit programmatically with "
+                    + runner.runnerClassName());
+            yield EXIT_UNSUPPORTED;
+          }
+          yield execute(
+              yaml, Path.of(args[1]), runner == null ? BeamRunner.DIRECT : runner, out, err);
         }
         default -> {
           err.println("Unknown command: " + cmd);
@@ -118,7 +139,24 @@ public final class BeamYamlCli {
     }
   }
 
-  private static int validate(BeamYaml yaml, Path file, PrintStream out, PrintStream err) {
+  private static BeamRunner parseOptionalRunner(String[] args, int flagIndex, PrintStream err) {
+    if (args.length <= flagIndex) {
+      return null;
+    }
+    if (!"--runner".equals(args[flagIndex]) || args.length <= flagIndex + 1) {
+      err.println("Invalid arguments; expected --runner <name>");
+      return null;
+    }
+    return BeamRunner.parse(args[flagIndex + 1])
+        .orElseGet(
+            () -> {
+              err.println("Unknown or unsupported runner: " + args[flagIndex + 1]);
+              return null;
+            });
+  }
+
+  private static int validate(
+      BeamYaml yaml, Path file, BeamRunner runner, PrintStream out, PrintStream err) {
     Outcome<ParsedDocument> parsed = yaml.parse(Source.path(file));
     if (parsed.isFailure()) {
       return printFailure(parsed.diagnostics(), err);
@@ -127,7 +165,17 @@ public final class BeamYamlCli {
     if (planned.isFailure()) {
       return printFailure(planned.diagnostics(), err);
     }
-    out.println("VALID " + file + " digest=" + planned.value().orElseThrow().digest());
+    ExecutionPlan plan = planned.value().orElseThrow();
+    if (runner != null) {
+      Outcome<ExecutionPlan> compat = RunnerCapabilities.requireCompatible(runner, plan);
+      if (compat.isFailure()) {
+        return printFailure(compat.diagnostics(), err);
+      }
+      out.println(
+          "VALID " + file + " digest=" + plan.digest() + " runner=" + runner.runnerSimpleName());
+      return EXIT_OK;
+    }
+    out.println("VALID " + file + " digest=" + plan.digest());
     return EXIT_OK;
   }
 
@@ -171,7 +219,8 @@ public final class BeamYamlCli {
     return report.allPassed() ? EXIT_OK : EXIT_ASSERTION;
   }
 
-  private static int execute(BeamYaml yaml, Path file, PrintStream out, PrintStream err) {
+  private static int execute(
+      BeamYaml yaml, Path file, BeamRunner runner, PrintStream out, PrintStream err) {
     Outcome<ParsedDocument> parsed = yaml.parse(Source.path(file));
     if (parsed.isFailure()) {
       return printFailure(parsed.diagnostics(), err);
@@ -180,8 +229,12 @@ public final class BeamYamlCli {
     if (planned.isFailure()) {
       return printFailure(planned.diagnostics(), err);
     }
-    Outcome<CompiledPipeline> compiled =
-        yaml.compile(planned.value().orElseThrow(), PipelineOptionsFactory.create());
+    ExecutionPlan plan = planned.value().orElseThrow();
+    Outcome<ExecutionPlan> compat = RunnerCapabilities.requireCompatible(runner, plan);
+    if (compat.isFailure()) {
+      return printFailure(compat.diagnostics(), err);
+    }
+    Outcome<CompiledPipeline> compiled = yaml.compile(plan, PipelineOptionsFactory.create());
     if (compiled.isFailure()) {
       return printFailure(compiled.diagnostics(), err);
     }
@@ -200,7 +253,9 @@ public final class BeamYamlCli {
     boolean unsupportedOrDenied = false;
     for (Diagnostic d : diagnostics) {
       err.println(d.format());
-      if ("FEATURE".equals(d.family()) || "POLICY".equals(d.family())) {
+      if ("FEATURE".equals(d.family())
+          || "POLICY".equals(d.family())
+          || "RUNNER".equals(d.family())) {
         unsupportedOrDenied = true;
       }
     }

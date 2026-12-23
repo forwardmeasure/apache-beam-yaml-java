@@ -3,7 +3,6 @@ package org.apache.beam.sdk.extensions.yaml.frontend.io.kafka;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -25,9 +24,8 @@ import org.apache.beam.sdk.extensions.yaml.frontend.compiler.NodeBinding;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.SchemaConverter;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PlannedNode;
+import org.apache.beam.sdk.io.Read;
 import org.apache.beam.sdk.io.kafka.KafkaIO;
-import org.apache.beam.sdk.io.kafka.KafkaRecord;
-import org.apache.beam.sdk.io.kafka.KafkaSourceDescriptor;
 import org.apache.beam.sdk.schemas.Schema;
 import org.apache.beam.sdk.transforms.Create;
 import org.apache.beam.sdk.transforms.DoFn;
@@ -44,16 +42,16 @@ import org.apache.kafka.common.serialization.StringSerializer;
 
 /**
  * Pure-Java bindings for {@code ReadFromKafka} and {@code WriteToKafka} backed directly by Apache
- * Beam {@link KafkaIO}.
+ * Beam {@link KafkaIO} and {@link KafkaConsumer}.
  *
  * <p>Requires {@code beam-yaml-bindings-kafka} on the classpath only when Kafka transforms are
  * used. No custom Kafka client implementation is introduced.
  *
  * <p>In addition to the default unbounded / {@code max_num_records} / {@code max_read_time} modes
  * on {@link KafkaIO.Read}, {@code ReadFromKafka} supports deterministic offset-bounded reading via
- * {@link KafkaIO#readSourceDescriptors()} and {@link KafkaSourceDescriptor} (where {@code
- * stopReadOffset} is <strong>exclusive</strong> — only records with offset {@code < stopOffset} are
- * emitted):
+ * {@link KafkaBoundedOffsetSource} ({@code IsBounded.BOUNDED}, splitting one range per partition,
+ * where {@code stopOffset} is <strong>exclusive</strong> — only records with offset {@code <
+ * stopOffset} are emitted):
  *
  * <ul>
  *   <li>{@code bounded_to_latest_offsets: true} — snapshots topic partitions, beginning offsets
@@ -67,6 +65,12 @@ import org.apache.kafka.common.serialization.StringSerializer;
  * <p>{@code bounded_to_latest_offsets: true} and {@code stop_offsets} are mutually exclusive. If
  * every partition has {@code startOffset == stopOffset}, an empty bounded {@link PCollection} of
  * {@link Row} with the output schema is emitted and the pipeline terminates cleanly.
+ *
+ * <p>Unlike Beam 2.78.0's {@code KafkaIO.readSourceDescriptors()} (whose {@code withBounded()} is
+ * package-private, forcing {@code ReadFromKafkaDoFn$Unbounded} and failing on classic {@code
+ * SparkRunner}), {@link KafkaBoundedOffsetSource} executes natively as a bounded source on {@code
+ * DirectRunner}, {@code FlinkRunner} (batch and streaming), classic {@code SparkRunner}, and {@code
+ * SparkStructuredStreamingRunner}.
  *
  * <p>Values in {@code consumer_config_updates} are never logged or included in exception messages.
  */
@@ -160,8 +164,8 @@ public final class KafkaBindings {
                     + " 'bounded_to_latest_offsets: true' at "
                     + node.nodeId());
           }
-          List<KafkaSourceDescriptor> descriptors =
-              buildBoundedDescriptors(
+          List<KafkaBoundedOffsetSource.PartitionRange> ranges =
+              buildBoundedRanges(
                   bootstrap,
                   topic,
                   consumerUpdates,
@@ -170,24 +174,21 @@ public final class KafkaBindings {
                   startOffsets,
                   stopOffsets,
                   node.nodeId());
-          if (descriptors.isEmpty()) {
+          if (ranges.isEmpty()) {
             PCollection<Row> empty =
                 pipeline
                     .apply(node.beamLabel() + "/Empty", Create.empty(RowCoder.of(outSchema)))
                     .setRowSchema(outSchema);
             return Map.of("main", empty);
           }
-          KafkaIO.ReadSourceDescriptors<String, String> readDescriptors =
-              KafkaIO.<String, String>readSourceDescriptors()
-                  .withBootstrapServers(bootstrap)
-                  .withKeyDeserializer(StringDeserializer.class)
-                  .withValueDeserializer(StringDeserializer.class)
-                  .withConsumerConfigUpdates(consumerUpdates);
+          Map<String, String> stringUpdates = new LinkedHashMap<>();
+          consumerUpdates.forEach((k, v) -> stringUpdates.put(k, String.valueOf(v)));
+          KafkaBoundedOffsetSource source =
+              new KafkaBoundedOffsetSource(bootstrap, topic, ranges, stringUpdates);
           PCollection<Row> rows =
               pipeline
-                  .apply(node.beamLabel() + "/SourceDescriptors", Create.of(descriptors))
-                  .apply(node.beamLabel() + "/KafkaRead", readDescriptors)
-                  .apply(node.beamLabel() + "/ToRow", ParDo.of(new KafkaRecordToRowDoFn(outSchema)))
+                  .apply(node.beamLabel() + "/KafkaRead", Read.from(source))
+                  .apply(node.beamLabel() + "/ToRow", ParDo.of(new KvToRowDoFn(outSchema)))
                   .setRowSchema(outSchema);
           return Map.of("main", rows);
         }
@@ -339,7 +340,7 @@ public final class KafkaBindings {
     return parsed;
   }
 
-  private static List<KafkaSourceDescriptor> buildBoundedDescriptors(
+  private static List<KafkaBoundedOffsetSource.PartitionRange> buildBoundedRanges(
       String bootstrap,
       String topic,
       Map<String, Object> consumerUpdates,
@@ -348,9 +349,6 @@ public final class KafkaBindings {
       Map<Integer, Long> startOffsets,
       Map<Integer, Long> stopOffsets,
       String nodeId) {
-    List<String> bootstrapServers =
-        Arrays.stream(bootstrap.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
-
     Properties props = new Properties();
     consumerUpdates.forEach(props::put);
     props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
@@ -424,7 +422,7 @@ public final class KafkaBindings {
       }
     }
 
-    List<KafkaSourceDescriptor> descriptors = new ArrayList<>();
+    List<KafkaBoundedOffsetSource.PartitionRange> ranges = new ArrayList<>();
     for (TopicPartition tp : partitions) {
       long start = resolvedStarts.get(tp);
       long stop = resolvedStops.get(tp);
@@ -442,10 +440,10 @@ public final class KafkaBindings {
                 + nodeId);
       }
       if (start < stop) {
-        descriptors.add(KafkaSourceDescriptor.of(tp, start, null, stop, null, bootstrapServers));
+        ranges.add(new KafkaBoundedOffsetSource.PartitionRange(tp.partition(), start, stop));
       }
     }
-    return descriptors;
+    return ranges;
   }
 
   private static void validateStopOffsetPartitions(
@@ -471,20 +469,6 @@ public final class KafkaBindings {
               + topic
               + "' at "
               + nodeId);
-    }
-  }
-
-  private static final class KafkaRecordToRowDoFn extends DoFn<KafkaRecord<String, String>, Row> {
-    private final Schema outSchema;
-
-    KafkaRecordToRowDoFn(Schema outSchema) {
-      this.outSchema = outSchema;
-    }
-
-    @ProcessElement
-    public void process(@Element KafkaRecord<String, String> record, OutputReceiver<Row> out) {
-      KV<String, String> kv = record.getKV();
-      out.output(Row.withSchema(outSchema).addValues(kv.getKey(), kv.getValue()).build());
     }
   }
 

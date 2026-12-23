@@ -29,6 +29,17 @@ class BeamYamlCliTest {
     Result prov = exec("providers");
     assertEquals(BeamYamlCli.EXIT_OK, prov.code, prov.stderr);
     assertTrue(prov.stdout.contains("MapToFields") && prov.stdout.contains("ReadFromText"));
+
+    Result valSpark = exec("validate", path, "--runner", "spark");
+    assertEquals(BeamYamlCli.EXIT_OK, valSpark.code, valSpark.stderr);
+    assertTrue(valSpark.stdout.contains("runner=SparkRunner"));
+
+    Result valUnknown = exec("validate", path, "--runner", "samza");
+    assertEquals(BeamYamlCli.EXIT_USAGE, valUnknown.code, valUnknown.stderr);
+    assertTrue(valUnknown.stderr.contains("samza"));
+
+    Result runFlink = exec("run", path, "--runner", "flink");
+    assertEquals(BeamYamlCli.EXIT_UNSUPPORTED, runFlink.code, runFlink.stderr);
   }
 
   private record Result(int code, String stdout, String stderr) {}

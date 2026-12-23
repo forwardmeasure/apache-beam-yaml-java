@@ -7,12 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import org.apache.beam.runners.spark.SparkPipelineOptions;
 import org.apache.beam.runners.spark.SparkRunner;
 import org.apache.beam.sdk.PipelineResult;
@@ -27,20 +29,26 @@ import org.apache.beam.sdk.extensions.yaml.frontend.parser.ParsedDocument;
 import org.apache.beam.sdk.extensions.yaml.frontend.parser.Source;
 import org.apache.beam.sdk.extensions.yaml.frontend.parser.YamlParser;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingCatalogue;
+import org.apache.beam.sdk.extensions.yaml.frontend.planning.Boundedness;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.ExecutionPlan;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PipelinePlanner;
 import org.apache.beam.sdk.extensions.yaml.frontend.testing.TestSuiteReport;
 import org.apache.beam.sdk.extensions.yaml.frontend.testing.YamlTestKit;
 import org.apache.beam.sdk.options.PipelineOptionsFactory;
+import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
@@ -247,16 +255,238 @@ class SparkRunnerIT {
     }
   }
 
-  private static CompiledPipeline compileWithKafka(String yaml, String name) {
+  @Test
+  @Timeout(value = 60, unit = TimeUnit.SECONDS)
+  void terminatesCleanlyForMultiPartitionBoundedToLatestOffsetsOnSpark42()
+      throws ExecutionException, InterruptedException {
+    String inTopic = "spark-snap-in-" + UUID.randomUUID();
+    String outTopic = "spark-snap-out-" + UUID.randomUUID();
+    String bootstrap = KAFKA.getBootstrapServers();
+    createTopic(bootstrap, inTopic, 3);
+    producePartitioned(
+        bootstrap,
+        inTopic,
+        List.of(
+            new PartitionedRecord(0, "p0-0", "GB"),
+            new PartitionedRecord(0, "p0-1", "CA"),
+            new PartitionedRecord(1, "p1-0", "US"),
+            new PartitionedRecord(1, "p1-1", "FR"),
+            new PartitionedRecord(2, "p2-0", "DE"),
+            new PartitionedRecord(2, "p2-1", "JP")));
+
+    String yaml =
+        """
+        pipeline:
+          transforms:
+            - type: ReadFromKafka
+              name: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+                auto_offset_reset: earliest
+                bounded_to_latest_offsets: true
+            - type: WriteToKafka
+              name: Publish
+              input: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+        """
+            .formatted(bootstrap, inTopic, bootstrap, outTopic);
+
+    ExecutionPlan plan = planWithKafka(yaml, "spark-snap.yaml");
+    assertEquals(
+        Boundedness.BOUNDED, plan.node("Ingest").orElseThrow().outputs().get("main").boundedness());
+    CompiledPipeline compiled = compilePlan(plan, localSparkOptions());
+    assertEquals(PipelineResult.State.DONE, compiled.pipeline().run().waitUntilFinish());
+    assertKafkaRecords(
+        bootstrap,
+        outTopic,
+        List.of("p0-0=GB", "p0-1=CA", "p1-0=US", "p1-1=FR", "p2-0=DE", "p2-1=JP"));
+  }
+
+  @Test
+  @Timeout(value = 60, unit = TimeUnit.SECONDS)
+  void isolatesPostSnapshotRecordsWithStopOffsetsOnSpark42()
+      throws ExecutionException, InterruptedException {
+    String inTopic = "spark-stop-in-" + UUID.randomUUID();
+    String outTopic = "spark-stop-out-" + UUID.randomUUID();
+    String bootstrap = KAFKA.getBootstrapServers();
+    createTopic(bootstrap, inTopic, 3);
+
+    Map<Integer, Long> stopOffsets =
+        producePartitioned(
+            bootstrap,
+            inTopic,
+            List.of(
+                new PartitionedRecord(0, "p0-0", "keep-0"),
+                new PartitionedRecord(0, "p0-1", "keep-1"),
+                new PartitionedRecord(1, "p1-0", "keep-2"),
+                new PartitionedRecord(2, "p2-0", "keep-3")));
+
+    producePartitioned(
+        bootstrap,
+        inTopic,
+        List.of(
+            new PartitionedRecord(0, "p0-late", "drop-0"),
+            new PartitionedRecord(1, "p1-late", "drop-1"),
+            new PartitionedRecord(2, "p2-late", "drop-2")));
+
+    String yaml =
+        """
+        pipeline:
+          transforms:
+            - type: ReadFromKafka
+              name: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+                stop_offsets:
+                  "0": %d
+                  "1": %d
+                  "2": %d
+            - type: WriteToKafka
+              name: Publish
+              input: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+        """
+            .formatted(
+                bootstrap,
+                inTopic,
+                stopOffsets.get(0),
+                stopOffsets.get(1),
+                stopOffsets.get(2),
+                bootstrap,
+                outTopic);
+
+    ExecutionPlan plan = planWithKafka(yaml, "spark-stop-offsets.yaml");
+    assertEquals(
+        Boundedness.BOUNDED, plan.node("Ingest").orElseThrow().outputs().get("main").boundedness());
+    CompiledPipeline compiled = compilePlan(plan, localSparkOptions());
+    assertEquals(PipelineResult.State.DONE, compiled.pipeline().run().waitUntilFinish());
+    assertKafkaRecords(
+        bootstrap, outTopic, List.of("p0-0=keep-0", "p0-1=keep-1", "p1-0=keep-2", "p2-0=keep-3"));
+  }
+
+  @Test
+  @Timeout(value = 60, unit = TimeUnit.SECONDS)
+  void terminatesCleanlyForEmptyTopicAndMixedEmptyPartitionsWithBoundedToLatestOffsetsOnSpark42()
+      throws ExecutionException, InterruptedException {
+    String bootstrap = KAFKA.getBootstrapServers();
+
+    String emptyIn = "spark-empty-b-in-" + UUID.randomUUID();
+    String emptyOut = "spark-empty-b-out-" + UUID.randomUUID();
+    createTopic(bootstrap, emptyIn, 3);
+    String emptyYaml =
+        """
+        pipeline:
+          transforms:
+            - type: ReadFromKafka
+              name: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+                auto_offset_reset: earliest
+                bounded_to_latest_offsets: true
+            - type: WriteToKafka
+              name: Publish
+              input: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+        """
+            .formatted(bootstrap, emptyIn, bootstrap, emptyOut);
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(emptyYaml, "spark-empty-bounded.yaml").pipeline().run().waitUntilFinish());
+    try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps(bootstrap))) {
+      consumer.subscribe(List.of(emptyOut));
+      assertEquals(0, consumer.poll(Duration.ofMillis(750)).count());
+    }
+
+    String mixedIn = "spark-mixed-b-in-" + UUID.randomUUID();
+    String mixedOut = "spark-mixed-b-out-" + UUID.randomUUID();
+    createTopic(bootstrap, mixedIn, 3);
+    producePartitioned(
+        bootstrap,
+        mixedIn,
+        List.of(
+            new PartitionedRecord(0, "p0-0", "alpha"), new PartitionedRecord(2, "p2-0", "omega")));
+    String mixedYaml =
+        """
+        pipeline:
+          transforms:
+            - type: ReadFromKafka
+              name: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+                auto_offset_reset: earliest
+                bounded_to_latest_offsets: true
+            - type: WriteToKafka
+              name: Publish
+              input: Ingest
+              config:
+                bootstrap_servers: "%s"
+                topic: "%s"
+        """
+            .formatted(bootstrap, mixedIn, bootstrap, mixedOut);
+    assertEquals(
+        PipelineResult.State.DONE,
+        compileWithKafka(mixedYaml, "spark-mixed-bounded.yaml").pipeline().run().waitUntilFinish());
+    assertKafkaRecords(bootstrap, mixedOut, List.of("p0-0=alpha", "p2-0=omega"));
+  }
+
+  private static ExecutionPlan planWithKafka(String yaml, String name) {
     Document doc = new YamlParser().parse(Source.text(yaml, name)).orThrow().document();
-    Map<String, NodeBinding> bindings = new LinkedHashMap<>(CoreBindings.standard());
-    bindings.putAll(KafkaBindings.all());
     BindingCatalogue cat = BindingCatalogue.standard();
     for (NodeBinding nb : KafkaBindings.all().values()) {
       cat = cat.with(nb.descriptor());
     }
-    ExecutionPlan plan = new PipelinePlanner(cat).plan(doc).orThrow();
-    return new PipelineCompiler(bindings).compile(plan, localSparkOptions()).orThrow();
+    return new PipelinePlanner(cat).plan(doc).orThrow();
+  }
+
+  private static CompiledPipeline compilePlan(ExecutionPlan plan, SparkPipelineOptions options) {
+    Map<String, NodeBinding> bindings = new LinkedHashMap<>(CoreBindings.standard());
+    bindings.putAll(KafkaBindings.all());
+    return new PipelineCompiler(bindings).compile(plan, options).orThrow();
+  }
+
+  private static CompiledPipeline compileWithKafka(String yaml, String name) {
+    return compilePlan(planWithKafka(yaml, name), localSparkOptions());
+  }
+
+  private record PartitionedRecord(int partition, String key, String value) {}
+
+  private static void createTopic(String bootstrap, String topic, int partitions)
+      throws ExecutionException, InterruptedException {
+    Properties props = new Properties();
+    props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
+    try (AdminClient admin = AdminClient.create(props)) {
+      admin.createTopics(List.of(new NewTopic(topic, partitions, (short) 1))).all().get();
+    }
+  }
+
+  private static Map<Integer, Long> producePartitioned(
+      String bootstrap, String topic, List<PartitionedRecord> entries)
+      throws ExecutionException, InterruptedException {
+    Properties pProps = new Properties();
+    pProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
+    pProps.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
+    pProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
+    pProps.put(ProducerConfig.ACKS_CONFIG, "all");
+    Map<Integer, Long> exclusiveEndOffsets = new HashMap<>();
+    try (KafkaProducer<String, String> producer = new KafkaProducer<>(pProps)) {
+      for (PartitionedRecord e : entries) {
+        RecordMetadata meta =
+            producer.send(new ProducerRecord<>(topic, e.partition(), e.key(), e.value())).get();
+        exclusiveEndOffsets.merge(meta.partition(), meta.offset() + 1L, Math::max);
+      }
+      producer.flush();
+    }
+    return exclusiveEndOffsets;
   }
 
   private static void produce(
