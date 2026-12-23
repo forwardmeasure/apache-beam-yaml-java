@@ -49,6 +49,7 @@ class ConformanceSuiteTest {
         java.util.Set.of(
             "verified",
             "known divergence",
+            "known upstream issue",
             "unsupported by design",
             "unverified",
             "blocked by environment",
