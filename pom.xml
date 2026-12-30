@@ -104,6 +104,7 @@
     <module>beam-yaml-bindings-kafka</module>
     <module>beam-yaml-testkit</module>
     <module>beam-yaml-cli</module>
+    <module>beam-yaml-sql</module>
     <module>beam-yaml-conformance</module>
     <module>beam-yaml-flink-it</module>
     <module>beam-yaml-spark-it</module>
@@ -157,6 +158,12 @@
         <artifactId>beam-yaml-cli</artifactId>
         <version>${revision}</version>
       </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>beam-yaml-sql</artifactId>
+        <version>${revision}</version>
+        <type>test-jar</type>
+      </dependency>
 
       <!-- Apache Beam Java SDK & runners -->
       <dependency>
@@ -168,6 +175,46 @@
         <groupId>org.apache.beam</groupId>
         <artifactId>beam-sdks-java-io-kafka</artifactId>
         <version>${beam.version}</version>
+      </dependency>
+      <!-- Beam SQL (Calcite 1.40, vendored). Its table providers (BigQuery, Bigtable, Datastore,
+           MongoDB, Pub/Sub) are loaded only when SqlTransform.withAutoLoading(true) is set
+           (SqlTransform.expand, checked in 2.78.0 bytecode); this project never sets it and
+           registers functions explicitly, so their client libraries and the direct runner are
+           excluded. -->
+      <dependency>
+        <groupId>org.apache.beam</groupId>
+        <artifactId>beam-sdks-java-extensions-sql</artifactId>
+        <version>${beam.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.apache.beam</groupId>
+            <artifactId>beam-sdks-java-io-google-cloud-platform</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.apache.beam</groupId>
+            <artifactId>beam-sdks-java-extensions-google-cloud-platform-core</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.apache.beam</groupId>
+            <artifactId>beam-sdks-java-io-mongodb</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.mongodb</groupId>
+            <artifactId>*</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>com.google.apis</groupId>
+            <artifactId>google-api-services-bigquery</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>com.google.api.grpc</groupId>
+            <artifactId>proto-google-cloud-bigtable-v2</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.apache.beam</groupId>
+            <artifactId>beam-runners-direct-java</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.apache.kafka</groupId>
