@@ -196,6 +196,53 @@ public abstract class SqlConformanceCases {
     }
   }
 
+  /** One property of one entity fragment. */
+  public static final class Fragment implements BeamSqlUdf {
+    public static Map<String, List<String>> eval(String property, String value) {
+      Map<String, List<String>> out = new TreeMap<>();
+      out.put(property, value == null ? List.of() : List.of(value));
+      return out;
+    }
+  }
+
+  /** Merges fragments' property maps: values appended, sorted for a stable comparison. */
+  public static final class MergeFragments
+      extends Combine.CombineFn<
+          Map<String, List<String>>, Map<String, List<String>>, Map<String, List<String>>> {
+    @Override
+    public Map<String, List<String>> createAccumulator() {
+      return new TreeMap<>();
+    }
+
+    @Override
+    public Map<String, List<String>> addInput(
+        Map<String, List<String>> acc, Map<String, List<String>> input) {
+      input.forEach((k, v) -> acc.computeIfAbsent(k, x -> new ArrayList<>()).addAll(v));
+      return acc;
+    }
+
+    @Override
+    public Map<String, List<String>> mergeAccumulators(Iterable<Map<String, List<String>>> accs) {
+      Map<String, List<String>> out = new TreeMap<>();
+      for (Map<String, List<String>> acc : accs) addInput(out, acc);
+      return out;
+    }
+
+    @Override
+    public Map<String, List<String>> extractOutput(Map<String, List<String>> acc) {
+      Map<String, List<String>> out = new TreeMap<>();
+      acc.forEach((k, v) -> out.put(k, v.stream().sorted().toList()));
+      return out;
+    }
+  }
+
+  /** Joins a key literal and key values: stands in for a hashed entity id. */
+  public static final class EntityKey implements BeamSqlUdf {
+    public static String eval(String literal, List<String> keys) {
+      return literal + ":" + String.join("|", keys);
+    }
+  }
+
   /** Parses a non-negative integer; anything else is refused with an exception. */
   public static final class StrictCount implements BeamSqlUdf {
     public static Long eval(String value) {
@@ -411,6 +458,55 @@ public abstract class SqlConformanceCases {
         () -> String.valueOf(refused.getCause()));
   }
 
+  /** FollowTheMoney-style {@code columns:} (several columns into one multi-valued property). */
+  @Test
+  void arrayConstructorFromColumns(TestInfo test) throws IOException {
+    assertCase(
+        test,
+        p ->
+            input(p, WORLD_CHECK, worldCheckRows())
+                .apply(
+                    SqlTransform.query(
+                        "SELECT `UID` AS uid, ARRAY[`LAST NAME`, `E/I`] AS names FROM"
+                            + " PCOLLECTION")),
+        List.of("{uid=1, names=[  smith , I]}", "{uid=2, names=[null, E]}"));
+  }
+
+  /** FollowTheMoney-style {@code join:} (columns concatenated) and {@code literal:}. */
+  @Test
+  void concatenationAndLiterals(TestInfo test) throws IOException {
+    assertCase(
+        test,
+        p ->
+            input(p, WORLD_CHECK, worldCheckRows())
+                .apply(
+                    SqlTransform.query(
+                        "SELECT `UID` AS uid, `E/I` || ' ' || `UID` AS joined,"
+                            + " 'GB' AS jurisdiction FROM PCOLLECTION")),
+        List.of("{uid=1, joined=I 1, jurisdiction=GB}", "{uid=2, joined=E 2, jurisdiction=GB}"));
+  }
+
+  /**
+   * FollowTheMoney-style entity keys: a function over a key literal and a list of key columns, so
+   * one function serves any number of keys, and an entity reference is the same call.
+   */
+  @Test
+  void functionTakingAnArrayOfKeys(TestInfo test) throws IOException {
+    assertCase(
+        test,
+        p ->
+            input(p, WORLD_CHECK, worldCheckRows())
+                .apply(
+                    SqlTransform.query(
+                            "SELECT entity_key('Person', ARRAY[`UID`, `E/I`]) AS person,"
+                                + " entity_key('Membership', ARRAY[`UID`]) AS membership"
+                                + " FROM PCOLLECTION")
+                        .registerUdf("entity_key", EntityKey.class)),
+        List.of(
+            "{person=Person:1|I, membership=Membership:1}",
+            "{person=Person:2|E, membership=Membership:2}"));
+  }
+
   @Test
   void manyToOneThroughAggregateFunction(TestInfo test) throws IOException {
     List<Row> rows =
@@ -427,6 +523,36 @@ public abstract class SqlConformanceCases {
                                 + " GROUP BY uid")
                         .registerUdaf("collect_sorted", new CollectSorted())),
         List.of("{uid=1, keywords=[a, b, b]}", "{uid=2, keywords=[z]}"));
+  }
+
+  /**
+   * FollowTheMoney-style fragment merging: several entity blocks (here two queries in a UNION ALL)
+   * emit partial property maps for the same entity id, and an aggregate function merges them,
+   * keeping every value (duplicates included).
+   */
+  @Test
+  void mergingEntityFragmentsThroughAggregateOverMaps(TestInfo test) throws IOException {
+    List<Row> rows =
+        Stream.of(new String[][] {{"1", "b"}, {"1", "a"}, {"2", "z"}})
+            .map(r -> Row.withSchema(KEYWORD_ROWS).addValues(r[0], r[1]).build())
+            .toList();
+    assertCase(
+        test,
+        p ->
+            input(p, KEYWORD_ROWS, rows)
+                .apply(
+                    SqlTransform.query(
+                            "SELECT id, merge_fragments(props) AS props FROM ("
+                                + " SELECT uid AS id, fragment('keyword', keyword) AS props"
+                                + " FROM PCOLLECTION"
+                                + " UNION ALL"
+                                + " SELECT uid AS id, fragment('source', 'wc:' || uid) AS props"
+                                + " FROM PCOLLECTION) AS f GROUP BY id")
+                        .registerUdf("fragment", Fragment.class)
+                        .registerUdaf("merge_fragments", new MergeFragments())),
+        List.of(
+            "{id=1, props={keyword=[a, b], source=[wc:1, wc:1]}}",
+            "{id=2, props={keyword=[z], source=[wc:2]}}"));
   }
 
   @Test
