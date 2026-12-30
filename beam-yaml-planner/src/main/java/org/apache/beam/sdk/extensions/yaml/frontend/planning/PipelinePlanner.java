@@ -216,7 +216,7 @@ public final class PipelinePlanner {
       plannedById.put(planned.nodeId(), planned);
 
       for (Map.Entry<String, CollectionContract> entry : nodeOutputs.entrySet()) {
-        if ("main".equals(entry.getKey())) {
+        if (OutputRef.MAIN.equals(entry.getKey())) {
           allOutputs.put(OutputRef.main(planned.nodeId()), entry.getValue());
         } else {
           allOutputs.put(OutputRef.of(planned.nodeId(), entry.getKey()), entry.getValue());
@@ -607,6 +607,11 @@ public final class PipelinePlanner {
     String type = node.type;
     JsonNode cfg = node.config == null ? JSON.createObjectNode() : node.config;
 
+    Optional<OutputInference> inference = catalogue.inference(type);
+    if (inference.isPresent()) {
+      return inferWith(inference.get(), node, cfg, plannedById, sourceMap, diagnostics);
+    }
+
     switch (type) {
       case "Create" -> {
         RowContract schema =
@@ -614,7 +619,8 @@ public final class PipelinePlanner {
         if (schema == null) {
           return null;
         }
-        outputs.put("main", new CollectionContract(schema, Boundedness.BOUNDED, node.windowing));
+        outputs.put(
+            OutputRef.MAIN, new CollectionContract(schema, Boundedness.BOUNDED, node.windowing));
       }
       case "MapToFields" -> {
         CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
@@ -626,7 +632,8 @@ public final class PipelinePlanner {
         if (outSchema == null) {
           return null;
         }
-        outputs.put("main", new CollectionContract(outSchema, input.boundedness(), input.window()));
+        outputs.put(
+            OutputRef.MAIN, new CollectionContract(outSchema, input.boundedness(), input.window()));
         addErrorOutputIfDeclared(outputs, cfg, input);
       }
       case "Flatten" -> {
@@ -666,7 +673,8 @@ public final class PipelinePlanner {
             boundedness = Boundedness.UNBOUNDED;
           }
         }
-        outputs.put("main", new CollectionContract(first.schema(), boundedness, first.window()));
+        outputs.put(
+            OutputRef.MAIN, new CollectionContract(first.schema(), boundedness, first.window()));
       }
       case "Filter" -> {
         CollectionContract input = singleInputContract(node, plannedById, sourceMap, diagnostics);
@@ -706,7 +714,7 @@ public final class PipelinePlanner {
                   "Unsupported filter expression: " + e.getMessage()));
           return null;
         }
-        outputs.put("main", input);
+        outputs.put(OutputRef.MAIN, input);
         addErrorOutputIfDeclared(outputs, cfg, input);
       }
       case "Partition" -> {
@@ -766,7 +774,7 @@ public final class PipelinePlanner {
                       "Explode field \"" + fc.name() + "\" must be an ARRAY, found " + fc.type()));
               return null;
             }
-            outFields.add(FieldContract.of(fc.name(), fc.elementType(), true));
+            outFields.add(fc.element().withName(fc.name()).withNullable(true));
           } else {
             outFields.add(fc);
           }
@@ -783,7 +791,7 @@ public final class PipelinePlanner {
           }
         }
         outputs.put(
-            "main",
+            OutputRef.MAIN,
             new CollectionContract(
                 new RowContract(outFields), input.boundedness(), input.window()));
       }
@@ -871,7 +879,7 @@ public final class PipelinePlanner {
           }
         }
         outputs.put(
-            "main",
+            OutputRef.MAIN,
             new CollectionContract(
                 new RowContract(outFields), input.boundedness(), input.window()));
       }
@@ -913,7 +921,7 @@ public final class PipelinePlanner {
               FieldContract.of(rightEdge.inputPort() + "_" + f.name(), f.type(), f.nullable()));
         }
         outputs.put(
-            "main",
+            OutputRef.MAIN,
             new CollectionContract(new RowContract(merged), Boundedness.BOUNDED, left.window()));
       }
       case "AssignTimestamps" -> {
@@ -935,7 +943,7 @@ public final class PipelinePlanner {
                   "Available fields are " + formatFieldList(input.schema()) + "."));
           return null;
         }
-        outputs.put("main", input);
+        outputs.put(OutputRef.MAIN, input);
         addErrorOutputIfDeclared(outputs, cfg, input);
       }
       case "WindowInto" -> {
@@ -949,7 +957,7 @@ public final class PipelinePlanner {
         if (w == null) {
           return null;
         }
-        outputs.put("main", new CollectionContract(input.schema(), input.boundedness(), w));
+        outputs.put(OutputRef.MAIN, new CollectionContract(input.schema(), input.boundedness(), w));
       }
       case "ReadFromText" -> {
         if (!cfg.has("path") || !cfg.get("path").isTextual()) {
@@ -966,7 +974,8 @@ public final class PipelinePlanner {
         if (schema == null) {
           schema = new RowContract(List.of(FieldContract.of("line", FieldType.STRING, false)));
         }
-        outputs.put("main", new CollectionContract(schema, Boundedness.BOUNDED, node.windowing));
+        outputs.put(
+            OutputRef.MAIN, new CollectionContract(schema, Boundedness.BOUNDED, node.windowing));
       }
       case "WriteToText" -> {
         if (!cfg.has("path") || !cfg.get("path").isTextual()) {
@@ -1006,7 +1015,7 @@ public final class PipelinePlanner {
             cfg.path("bounded_to_latest_offsets").asBoolean(false)
                 || (cfg.has("stop_offsets") && !cfg.get("stop_offsets").isNull());
         Boundedness boundedness = offsetBounded ? Boundedness.BOUNDED : Boundedness.UNBOUNDED;
-        outputs.put("main", new CollectionContract(schema, boundedness, node.windowing));
+        outputs.put(OutputRef.MAIN, new CollectionContract(schema, boundedness, node.windowing));
         addErrorOutputIfDeclared(
             outputs, cfg, new CollectionContract(schema, boundedness, node.windowing));
       }
@@ -1045,7 +1054,7 @@ public final class PipelinePlanner {
                   ? Boundedness.BOUNDED
                   : Boundedness.UNBOUNDED;
           CollectionContract out = new CollectionContract(schema, boundedness, node.windowing);
-          outputs.put("main", out);
+          outputs.put(OutputRef.MAIN, out);
           if (binding.supportsErrorOutput()) {
             addErrorOutputIfDeclared(outputs, cfg, out);
           }
@@ -1070,7 +1079,7 @@ public final class PipelinePlanner {
                   declared != null ? declared : input.schema(),
                   input.boundedness(),
                   input.window());
-          outputs.put("main", out);
+          outputs.put(OutputRef.MAIN, out);
           if (binding.supportsErrorOutput()) {
             addErrorOutputIfDeclared(outputs, cfg, input);
           }
@@ -1154,7 +1163,7 @@ public final class PipelinePlanner {
         return null;
       }
       FieldContract s = srcField.get();
-      out.put(targetName, new FieldContract(targetName, s.type(), s.nullable(), s.elementType()));
+      out.put(targetName, s.withName(targetName));
     }
     return new RowContract(new ArrayList<>(out.values()));
   }
@@ -1162,6 +1171,67 @@ public final class PipelinePlanner {
   private static RowContract parseDeclaredSchema(
       JsonNode schemaNode, String yamlPath, SourceMap sourceMap, List<Diagnostic> diagnostics) {
     return PlanSchemaInference.parseDeclaredSchema(schemaNode, yamlPath, sourceMap, diagnostics);
+  }
+
+  private static Map<String, CollectionContract> inferWith(
+      OutputInference inference,
+      DraftNode node,
+      JsonNode cfg,
+      Map<String, PlannedNode> plannedById,
+      SourceMap sourceMap,
+      List<Diagnostic> diagnostics) {
+    Map<String, CollectionContract> inputs = new LinkedHashMap<>();
+    for (PlannedEdge edge : node.resolvedEdges) {
+      CollectionContract contract = resolveEdgeContract(edge, plannedById);
+      if (contract == null) {
+        return null;
+      }
+      inputs.put(edge.inputPort(), contract);
+    }
+    String errorOutput = extractErrorOutput(cfg);
+    Map<String, CollectionContract> outputs;
+    try {
+      outputs =
+          inference.infer(
+              new OutputInference.Context(node.nodeId, cfg, inputs, node.windowing, errorOutput));
+    } catch (RuntimeException ex) {
+      // A refusal (invalid configuration, a digest mismatch, an address the tenant may not use)
+      // becomes the plan's diagnostic; nothing escapes planning as a crash.
+      diagnostics.add(
+          Diagnostic.error(
+              "TYPE_020",
+              sourceMap.originOf(node.yamlPath + ".config"),
+              "Invalid configuration for \""
+                  + node.nodeId
+                  + "\" ("
+                  + node.type
+                  + "): "
+                  + (ex instanceof IllegalArgumentException
+                      ? ex.getMessage()
+                      : ex.getClass().getSimpleName() + ": " + ex.getMessage())));
+      return null;
+    }
+    if (outputs == null) {
+      diagnostics.add(
+          Diagnostic.error(
+              "TYPE_021",
+              sourceMap.originOf(node.yamlPath),
+              "Output inference for \"" + node.type + "\" gave no outputs"));
+      return null;
+    }
+    if (errorOutput != null && !outputs.containsKey(errorOutput)) {
+      diagnostics.add(
+          Diagnostic.error(
+              "TYPE_021",
+              sourceMap.originOf(node.yamlPath + ".config.error_handling.output"),
+              "Output inference for \""
+                  + node.type
+                  + "\" gave no contract for the declared error output \""
+                  + errorOutput
+                  + "\""));
+      return null;
+    }
+    return new LinkedHashMap<>(outputs);
   }
 
   private static CollectionContract singleInputContract(
@@ -1190,7 +1260,7 @@ public final class PipelinePlanner {
     if (producer == null) {
       return null;
     }
-    String port = edge.source().isMain() ? "main" : edge.source().output();
+    String port = edge.source().isMain() ? OutputRef.MAIN : edge.source().output();
     return producer.outputs().get(port);
   }
 
@@ -1198,11 +1268,7 @@ public final class PipelinePlanner {
       Map<String, CollectionContract> outputs, JsonNode cfg, CollectionContract input) {
     String errPort = extractErrorOutput(cfg);
     if (errPort != null) {
-      RowContract errSchema =
-          new RowContract(
-              List.of(
-                  FieldContract.of("failed_record", FieldType.STRING, false),
-                  FieldContract.of("error_message", FieldType.STRING, false)));
+      RowContract errSchema = ErrorRow.contract();
       outputs.put(errPort, new CollectionContract(errSchema, input.boundedness(), input.window()));
     }
   }

@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.beam.sdk.Pipeline;
+import org.apache.beam.sdk.extensions.yaml.frontend.model.OutputRef;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.CollectionContract;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.FieldContract;
@@ -83,7 +84,7 @@ public final class CoreBindings {
       @Override
       public Map<String, PCollection<Row>> apply(
           Pipeline pipeline, PlannedNode node, Map<String, PCollection<Row>> inputs) {
-        CollectionContract out = node.outputs().get("main");
+        CollectionContract out = node.outputs().get(OutputRef.MAIN);
         Schema schema = SchemaConverter.toBeamSchema(out.schema());
         List<Row> rows = new ArrayList<>();
         for (JsonNode elem : node.config().path("elements")) {
@@ -93,7 +94,7 @@ public final class CoreBindings {
             pipeline.apply(
                 node.beamLabel(),
                 org.apache.beam.sdk.transforms.Create.of(rows).withRowSchema(schema));
-        return Map.of("main", pc);
+        return Map.of(OutputRef.MAIN, pc);
       }
     };
   }
@@ -116,7 +117,7 @@ public final class CoreBindings {
         boolean append = node.config().path("append").asBoolean(false);
         Select.Fields<Row> select = Select.create();
         if (append) {
-          CollectionContract out = node.outputs().get("main");
+          CollectionContract out = node.outputs().get(OutputRef.MAIN);
           List<String> renamedTargets = new ArrayList<>();
           fieldsNode.properties().forEach(e -> renamedTargets.add(e.getKey()));
           for (FieldContract fc : out.schema().fields()) {
@@ -135,7 +136,7 @@ public final class CoreBindings {
           }
         }
         PCollection<Row> projected = in.apply(node.beamLabel(), select);
-        return Map.of("main", projected);
+        return Map.of(OutputRef.MAIN, projected);
       }
     };
   }
@@ -159,7 +160,7 @@ public final class CoreBindings {
             PCollectionList.of(list)
                 .apply(node.beamLabel(), Flatten.pCollections())
                 .setRowSchema(schema);
-        return Map.of("main", flat);
+        return Map.of(OutputRef.MAIN, flat);
       }
     };
   }
@@ -185,7 +186,7 @@ public final class CoreBindings {
           PCollection<Row> filtered =
               in.apply(node.beamLabel(), ParDo.of(new FilterDoFn(expr)))
                   .setRowSchema(in.getSchema());
-          return Map.of("main", filtered);
+          return Map.of(OutputRef.MAIN, filtered);
         }
         Schema errSchema = SchemaConverter.toBeamSchema(node.outputs().get(errPort).schema());
         TupleTag<Row> mainTag = new TupleTag<>() {};
@@ -196,7 +197,7 @@ public final class CoreBindings {
                 ParDo.of(new SafeFilterDoFn(expr, mainTag, errTag, errSchema))
                     .withOutputTags(mainTag, TupleTagList.of(errTag)));
         Map<String, PCollection<Row>> out = new LinkedHashMap<>();
-        out.put("main", tuple.get(mainTag).setRowSchema(in.getSchema()));
+        out.put(OutputRef.MAIN, tuple.get(mainTag).setRowSchema(in.getSchema()));
         out.put(errPort, tuple.get(errTag).setRowSchema(errSchema));
         return out;
       }
@@ -275,11 +276,12 @@ public final class CoreBindings {
         PCollection<Row> in = inputs.values().iterator().next();
         List<String> explodeFields = new ArrayList<>();
         node.config().path("fields").forEach(f -> explodeFields.add(f.asText()));
-        Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
+        Schema outSchema =
+            SchemaConverter.toBeamSchema(node.outputs().get(OutputRef.MAIN).schema());
         PCollection<Row> exploded =
             in.apply(node.beamLabel(), ParDo.of(new ExplodeDoFn(explodeFields, outSchema)))
                 .setRowSchema(outSchema);
-        return Map.of("main", exploded);
+        return Map.of(OutputRef.MAIN, exploded);
       }
     };
   }
@@ -311,7 +313,8 @@ public final class CoreBindings {
                   String valField = spec.isObject() ? spec.path("value").asText("") : "";
                   aggs.add(new CombineAgg(e.getKey(), fn.toLowerCase(), valField));
                 });
-        Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
+        Schema outSchema =
+            SchemaConverter.toBeamSchema(node.outputs().get(OutputRef.MAIN).schema());
         Schema keySchema =
             Schema.builder()
                 .addFields(groupBy.stream().map(in.getSchema()::getField).toList())
@@ -330,7 +333,7 @@ public final class CoreBindings {
                     node.beamLabel() + "/ToRow",
                     ParDo.of(new CombineOutputDoFn(groupBy, aggs, outSchema)))
                 .setRowSchema(outSchema);
-        return Map.of("main", result);
+        return Map.of(OutputRef.MAIN, result);
       }
     };
   }
@@ -359,7 +362,8 @@ public final class CoreBindings {
         String leftKey = eq.get(leftPort).asText();
         String rightKey = eq.get(rightPort).asText();
         String joinType = node.config().path("type").asText("inner").toLowerCase();
-        Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
+        Schema outSchema =
+            SchemaConverter.toBeamSchema(node.outputs().get(OutputRef.MAIN).schema());
 
         TupleTag<Row> leftTag = new TupleTag<>(leftPort);
         TupleTag<Row> rightTag = new TupleTag<>(rightPort);
@@ -402,7 +406,7 @@ public final class CoreBindings {
                         new JoinEmitDoFn(
                             leftTag, rightTag, leftPort, rightPort, joinType, outSchema)))
                 .setRowSchema(outSchema);
-        return Map.of("main", rows);
+        return Map.of(OutputRef.MAIN, rows);
       }
     };
   }
@@ -434,7 +438,7 @@ public final class CoreBindings {
                 WithTimestamps.of(
                     (SerializableFunction<Row, Instant>)
                         row -> extractInstant(row.getValue(tsField))));
-        return Map.of("main", stamped);
+        return Map.of(OutputRef.MAIN, stamped);
       }
     };
   }
@@ -453,7 +457,7 @@ public final class CoreBindings {
       public Map<String, PCollection<Row>> apply(
           Pipeline pipeline, PlannedNode node, Map<String, PCollection<Row>> inputs) {
         PCollection<Row> in = inputs.values().iterator().next();
-        WindowContract w = node.outputs().get("main").window();
+        WindowContract w = node.outputs().get(OutputRef.MAIN).window();
         Duration allowedLateness = parseDuration(w.allowedLateness());
         Window<Row> window =
             switch (w.type()) {
@@ -473,7 +477,7 @@ public final class CoreBindings {
                       .discardingFiredPanes();
               default -> Window.into(new GlobalWindows());
             };
-        return Map.of("main", in.apply(node.beamLabel(), window));
+        return Map.of(OutputRef.MAIN, in.apply(node.beamLabel(), window));
       }
     };
   }

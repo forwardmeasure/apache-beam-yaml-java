@@ -13,11 +13,20 @@
   <artifactId>beam-yaml-sql</artifactId>
 
   <name>apache-beam-yaml-java :: SQL</name>
-  <description>Beam SQL (Calcite) for Beam YAML. Holds the SQL conformance cases every runner must pass:
+  <description>Beam SQL (Calcite) for Beam YAML: the Sql transform, with named function packs and
+    plan-time output inference. Also holds the SQL conformance cases every runner must pass:
     functions returning arrays, maps and rows, UNNEST, aggregate functions, joins, unions, error
     output, and quoted column names. Runner modules reuse them through this module's test jar.</description>
 
   <dependencies>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>beam-yaml-planner</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>beam-yaml-compiler</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.apache.beam</groupId>
       <artifactId>beam-sdks-java-core</artifactId>
@@ -27,6 +36,11 @@
       <artifactId>beam-sdks-java-extensions-sql</artifactId>
     </dependency>
 
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>beam-yaml-parser</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.apache.beam</groupId>
       <artifactId>beam-runners-direct-java</artifactId>

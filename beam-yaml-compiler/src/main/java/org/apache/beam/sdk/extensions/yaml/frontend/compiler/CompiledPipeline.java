@@ -52,7 +52,7 @@ public final class CompiledPipeline {
       return Outcome.success(direct);
     }
     if (ref.isMain()) {
-      PCollection<Row> main = outputs.get(OutputRef.of(ref.transform(), "main"));
+      PCollection<Row> main = outputs.get(OutputRef.of(ref.transform(), OutputRef.MAIN));
       if (main != null) {
         return Outcome.success(main);
       }

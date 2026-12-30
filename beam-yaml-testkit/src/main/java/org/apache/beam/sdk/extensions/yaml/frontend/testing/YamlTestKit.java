@@ -321,7 +321,7 @@ public final class YamlTestKit {
                   .allMatch(
                       port ->
                           mockedOutputs.contains(
-                              "main".equals(port)
+                              OutputRef.MAIN.equals(port)
                                   ? OutputRef.main(node.nodeId())
                                   : OutputRef.of(node.nodeId(), port)));
       if (allOutputsMocked || mockedInputs.contains(id)) {
@@ -333,7 +333,7 @@ public final class YamlTestKit {
         boolean upstreamMocked =
             mockedOutputs.contains(upstreamRef)
                 || (upstreamRef.isMain()
-                    && mockedOutputs.contains(OutputRef.of(upstreamId, "main")));
+                    && mockedOutputs.contains(OutputRef.of(upstreamId, OutputRef.MAIN)));
         if (!upstreamMocked) {
           stack.push(upstreamId);
         }
@@ -362,7 +362,7 @@ public final class YamlTestKit {
                   .allMatch(
                       port ->
                           produced.containsKey(
-                              "main".equals(port)
+                              OutputRef.MAIN.equals(port)
                                   ? OutputRef.main(node.nodeId())
                                   : OutputRef.of(node.nodeId(), port)));
       if (allMocked) {
@@ -381,7 +381,7 @@ public final class YamlTestKit {
         for (PlannedEdge edge : node.inputs()) {
           PCollection<Row> pc = produced.get(edge.source());
           if (pc == null && edge.source().isMain()) {
-            pc = produced.get(OutputRef.of(edge.source().transform(), "main"));
+            pc = produced.get(OutputRef.of(edge.source().transform(), OutputRef.MAIN));
           }
           if (pc == null) {
             return Outcome.failure(
@@ -395,7 +395,7 @@ public final class YamlTestKit {
       out.forEach(
           (port, pc) ->
               produced.put(
-                  "main".equals(port)
+                  OutputRef.MAIN.equals(port)
                       ? OutputRef.main(node.nodeId())
                       : OutputRef.of(node.nodeId(), port),
                   pc));

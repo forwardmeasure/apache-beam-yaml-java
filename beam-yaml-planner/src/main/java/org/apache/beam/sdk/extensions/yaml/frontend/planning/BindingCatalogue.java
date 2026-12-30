@@ -12,10 +12,24 @@ public final class BindingCatalogue {
 
   private final String profile;
   private final Map<String, BindingDescriptor> byYamlType;
+  private final Map<String, OutputInference> inferences;
 
   public BindingCatalogue(String profile, Map<String, BindingDescriptor> byYamlType) {
+    this(profile, byYamlType, Map.of());
+  }
+
+  public BindingCatalogue(
+      String profile,
+      Map<String, BindingDescriptor> byYamlType,
+      Map<String, OutputInference> inferences) {
     this.profile = Objects.requireNonNull(profile, "profile");
     this.byYamlType = Collections.unmodifiableMap(new LinkedHashMap<>(byYamlType));
+    for (String type : inferences.keySet()) {
+      if (!this.byYamlType.containsKey(type)) {
+        throw new IllegalArgumentException("Output inference for unregistered YAML type: " + type);
+      }
+    }
+    this.inferences = Collections.unmodifiableMap(new LinkedHashMap<>(inferences));
   }
 
   public static BindingCatalogue standard() {
@@ -76,7 +90,19 @@ public final class BindingCatalogue {
     }
     Map<String, BindingDescriptor> copy = new LinkedHashMap<>(byYamlType);
     copy.put(descriptor.yamlType(), descriptor);
-    return new BindingCatalogue(profile, copy);
+    return new BindingCatalogue(profile, copy, inferences);
+  }
+
+  /**
+   * Adds a binding whose outputs the planner learns from {@code inference} instead of its own
+   * rules.
+   */
+  public BindingCatalogue with(BindingDescriptor descriptor, OutputInference inference) {
+    Objects.requireNonNull(inference, "inference");
+    BindingCatalogue added = with(descriptor);
+    Map<String, OutputInference> copy = new LinkedHashMap<>(inferences);
+    copy.put(descriptor.yamlType(), inference);
+    return new BindingCatalogue(profile, added.byYamlType, copy);
   }
 
   private static void register(Map<String, BindingDescriptor> map, BindingDescriptor descriptor) {
@@ -91,6 +117,11 @@ public final class BindingCatalogue {
 
   public Optional<BindingDescriptor> find(String yamlType) {
     return Optional.ofNullable(byYamlType.get(yamlType));
+  }
+
+  /** The output inference registered for {@code yamlType}, if any. */
+  public Optional<OutputInference> inference(String yamlType) {
+    return Optional.ofNullable(inferences.get(yamlType));
   }
 
   public Set<String> supportedTypes() {

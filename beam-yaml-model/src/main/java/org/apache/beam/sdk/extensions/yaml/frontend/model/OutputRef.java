@@ -9,6 +9,9 @@ import java.util.Objects;
  * Split}, output {@code rejected}). A null {@code output} represents the implicit sole/main output.
  */
 public record OutputRef(String transform, String output) implements java.io.Serializable {
+  /** The name of a transform's main output port, among the ports a binding returns. */
+  public static final String MAIN = "main";
+
   public OutputRef {
     Objects.requireNonNull(transform, "transform");
     if (transform.isBlank()) {

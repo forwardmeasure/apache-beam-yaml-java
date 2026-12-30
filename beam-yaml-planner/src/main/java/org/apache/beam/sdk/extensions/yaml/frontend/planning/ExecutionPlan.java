@@ -61,7 +61,7 @@ public final class ExecutionPlan implements java.io.Serializable {
       return Optional.of(direct);
     }
     if (ref.isMain()) {
-      return Optional.ofNullable(outputs.get(OutputRef.of(ref.transform(), "main")));
+      return Optional.ofNullable(outputs.get(OutputRef.of(ref.transform(), OutputRef.MAIN)));
     }
     return Optional.empty();
   }

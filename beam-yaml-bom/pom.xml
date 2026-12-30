@@ -55,6 +55,11 @@
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>
+        <artifactId>beam-yaml-sql</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
         <artifactId>beam-yaml-testkit</artifactId>
         <version>${project.version}</version>
       </dependency>

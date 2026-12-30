@@ -70,7 +70,7 @@ public final class PipelineCompiler {
                   .allMatch(
                       port ->
                           produced.containsKey(
-                              "main".equals(port)
+                              OutputRef.MAIN.equals(port)
                                   ? OutputRef.main(node.nodeId())
                                   : OutputRef.of(node.nodeId(), port)));
       if (allMocked) {
@@ -175,7 +175,9 @@ public final class PipelineCompiler {
           return Outcome.failure(diagnostics);
         }
         OutputRef ref =
-            "main".equals(port) ? OutputRef.main(node.nodeId()) : OutputRef.of(node.nodeId(), port);
+            OutputRef.MAIN.equals(port)
+                ? OutputRef.main(node.nodeId())
+                : OutputRef.of(node.nodeId(), port);
         produced.put(ref, actual);
       }
     }
@@ -190,7 +192,7 @@ public final class PipelineCompiler {
       return direct;
     }
     if (ref.isMain()) {
-      return produced.get(OutputRef.of(ref.transform(), "main"));
+      return produced.get(OutputRef.of(ref.transform(), OutputRef.MAIN));
     }
     return null;
   }

@@ -7,6 +7,7 @@ import java.util.Objects;
 import org.apache.beam.sdk.Pipeline;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.NodeBinding;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.SchemaConverter;
+import org.apache.beam.sdk.extensions.yaml.frontend.model.OutputRef;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PlannedNode;
 import org.apache.beam.sdk.io.TextIO;
@@ -60,7 +61,8 @@ public final class FileBindings {
         validatePath(rawPath, allowedRoot);
         String format = node.config().path("format").asText("text").toLowerCase();
         String delimiter = node.config().path("delimiter").asText(",");
-        Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
+        Schema outSchema =
+            SchemaConverter.toBeamSchema(node.outputs().get(OutputRef.MAIN).schema());
 
         PCollection<String> lines =
             pipeline.apply(node.beamLabel() + "/Read", TextIO.read().from(rawPath));
@@ -86,7 +88,7 @@ public final class FileBindings {
                           }))
                   .setRowSchema(outSchema);
         }
-        return Map.of("main", rows);
+        return Map.of(OutputRef.MAIN, rows);
       }
     };
   }

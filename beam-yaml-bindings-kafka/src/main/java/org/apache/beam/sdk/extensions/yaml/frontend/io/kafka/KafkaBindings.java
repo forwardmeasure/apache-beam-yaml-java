@@ -22,6 +22,7 @@ import org.apache.beam.sdk.coders.StringUtf8Coder;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.CoreBindings;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.NodeBinding;
 import org.apache.beam.sdk.extensions.yaml.frontend.compiler.SchemaConverter;
+import org.apache.beam.sdk.extensions.yaml.frontend.model.OutputRef;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.BindingDescriptor;
 import org.apache.beam.sdk.extensions.yaml.frontend.planning.PlannedNode;
 import org.apache.beam.sdk.io.Read;
@@ -151,7 +152,8 @@ public final class KafkaBindings {
                   + node.nodeId());
         }
 
-        Schema outSchema = SchemaConverter.toBeamSchema(node.outputs().get("main").schema());
+        Schema outSchema =
+            SchemaConverter.toBeamSchema(node.outputs().get(OutputRef.MAIN).schema());
         if (offsetBounded) {
           String effectiveAutoOffset =
               String.valueOf(consumerUpdates.getOrDefault("auto.offset.reset", autoOffset))
@@ -179,7 +181,7 @@ public final class KafkaBindings {
                 pipeline
                     .apply(node.beamLabel() + "/Empty", Create.empty(RowCoder.of(outSchema)))
                     .setRowSchema(outSchema);
-            return Map.of("main", empty);
+            return Map.of(OutputRef.MAIN, empty);
           }
           Map<String, String> stringUpdates = new LinkedHashMap<>();
           consumerUpdates.forEach((k, v) -> stringUpdates.put(k, String.valueOf(v)));
@@ -190,7 +192,7 @@ public final class KafkaBindings {
                   .apply(node.beamLabel() + "/KafkaRead", Read.from(source))
                   .apply(node.beamLabel() + "/ToRow", ParDo.of(new KvToRowDoFn(outSchema)))
                   .setRowSchema(outSchema);
-          return Map.of("main", rows);
+          return Map.of(OutputRef.MAIN, rows);
         }
 
         KafkaIO.Read<String, String> read =
@@ -214,7 +216,7 @@ public final class KafkaBindings {
                 .apply(node.beamLabel() + "/KafkaRead", read.withoutMetadata())
                 .apply(node.beamLabel() + "/ToRow", ParDo.of(new KvToRowDoFn(outSchema)))
                 .setRowSchema(outSchema);
-        return Map.of("main", rows);
+        return Map.of(OutputRef.MAIN, rows);
       }
     };
   }
